@@ -2,10 +2,13 @@
 
 Explore distinction graphs: what connects to what, and which values are given and which are computed.
 
-A VexelRay desktop application, generated from the `vexel-desktop` template: a small text editor with tabs, a file
-navigator and Markdown in colour. It is the reference implementation of this stack, so every seam the framework
-offers is wired in the tree you are reading — and it is a working editor, so it is also something to change into
-whatever you are actually building.
+A distinction is a pair of sides that closes two ways, by + and by ×. It has no inputs and no outputs: give any places
+that settle it and it says the rest. Graphs of them, with places shared, are the subject of `cott-lean`'s
+`Distinctions`, and this application draws them. A filled card is a value you gave; an outlined one is computed; gold is
+computed but depends on which side of an opened pair is which; an arrow is the way each value went. Pick anything to see
+only what it rests on, and how it was reached. Every value is exact.
+
+[docs/plan.md](docs/plan.md) is where it is going, and [docs/TODO.md](docs/TODO.md) what is next.
 
 ## Run it
 
@@ -16,14 +19,13 @@ mvn compile exec:exec
 ```
 
 `exec:exec` rather than `exec:java`, so native access can be enabled for Panama FFM. The window comes up where you
-last left it, at 1360x860 the first time, with the folder and the files you last had open. The first time,
-the navigator shows the working directory.
+last left it, at 1360x860 the first time.
 
 ```
-mvn compile exec:exec "-Dapp.args=C:/notes"               # open a folder (or files) named on the command line
 mvn compile exec:exec -Dapp.args=120                      # 120 frames and quit
 mvn compile exec:exec -Dautomation=0                      # a driving socket on a free port (see Taking a screenshot)
-mvn test                                                  # the editor, the jobs, Markdown, the real tree headless
+mvn test                                                  # the values, the solver, the explorer, the real tree headless
+ottermate --script checks/explore.txt --launch mvn.cmd compile exec:exec -Dautomation=0    # the main path, in the real window
 ```
 
 ## A native executable
@@ -86,159 +88,95 @@ groups the button with other Java programs, and pinning it pins Java. The native
 
 ## Using it
 
+- **Open an example** on the left. Each shows one thing about distinctions.
+- **Pick** a place or a distinction: click it, or Tab to it and press Enter. The rest fades to what it rests on, and the
+  right says how it was reached.
+- **Give** the picked place a value: type it and press Enter. `3`, `-2/3`, `0.5`, `i`, `3√5/2` and `sqrt(2)` all read.
+  Enter with nothing typed, or **Let go**, leaves the place for the graph to say.
+- **Exchange sides** when both ways round hold (⇄). When only one fits the rest of the graph, there is nothing to choose.
+- **Drag** a place to move it, and **Tidy** to have it all laid out afresh.
+
 | Keys | Does |
 | --- | --- |
-| Ctrl+L | the path bar: type a folder to show it, a file to open it, a new name to create it; Enter goes |
-| Ctrl+S | save |
-| Ctrl+W | close the tab (asks if it is unsaved) |
-| Ctrl+Tab, Ctrl+PageDown / Ctrl+Shift+Tab, Ctrl+PageUp | next / previous tab |
-| Ctrl+Shift+E | put the keyboard in the navigator |
-| Ctrl+F | find in the file (Enter / Shift+Enter step, Escape closes) |
-| Ctrl+Z / Ctrl+Y | undo / redo |
+| Escape | pick nothing |
+| Ctrl+E | exchange the sides of the opened pair the pick is about |
 | Ctrl+= / Ctrl+- / Ctrl+0 | zoom |
 
-Those are the defaults. The keyboard button in the title bar lists every command and lets you give each one other
-keys; what you change is kept in `keys.properties` in the application's home folder. Find, undo and redo belong to
-the text field and are not on the list. A new command goes in `View.commands`, under an id that stays the same once
-it has shipped, because the id is what someone's changes are stored under.
+Those are the defaults. **Key bindings** in the application's menu lists every command and lets you give each one other
+keys. A new command goes in `View`'s constructor, under an id that stays the same once it has shipped.
 
-Selecting a file in the navigator opens it — a click, or walking the tree with the arrow keys, which keep the
-keyboard in the tree. A tab's menu has Save, Close, Close others, Close all and Reveal in navigator. A bullet in
-front of a tab's name means unsaved changes; closing anything unsaved asks first, and so does quitting.
-
-There is no file dialog, by choice: the path bar is the whole of "open", and it works the same in a test as in use. The
-framework brings native pickers (a `PickFile` message, answered by `Picked`) for a project that wants them, and hands
-a file to the desktop's own program with `Open`, answered by `Opened`.
+What it does not do: a value that needs two different roots at once (`√2 + √3`) is left open and said to be beyond this
+reading, never rounded. Graphs cannot be built or saved yet ([docs/TODO.md](docs/TODO.md)).
 
 ## How it is put together
 
-Two modules under this folder, split where the dependency edge falls, and four kinds of part that never hold each
-other: **components** (logic, reached only by messages: the editor runs on the framework's logic lane), **views**
-(presentation, run on the GUI thread in each frame, `@View`), **jobs** (slow work on the offload lane, a request in
-and a reply out), and **recipes** (a part built once and handed to whoever takes it). The parts talk by messages, each feature's in a file of its own
-([Messages](#messages)), and what the person does is a **flow**: one place that says what starts an interaction and
-every step it takes, in whichever part that step belongs to ([Flows](#flows)). Read these in this order.
+Two modules, and parts that never hold each other: **components** (logic, on the framework's logic lane), **views**
+(presentation, on the GUI thread in each frame), **jobs** (slow work on the offload lane), and **recipes** (a part built
+once). They talk by messages, and what the person does is a **flow**. Read these in this order.
 
 **`distinction-graphs-core`, the controller.** It builds against no widget, so its tests need no window.
 
 | File | What belongs in it |
 | --- | --- |
-| `EditorMessages.java`, `FileMessages.java`, `SessionMessages.java`, `NavigatorMessages.java`, `MarkdownMessages.java` | **the messages, one file per feature**: what the view and the editor say about the tabs, the disk's jobs, the session kept between runs, the navigator, and Markdown's colours. A record that travels on a topic of its own sits beside it; one a flow hands from step to step has none. |
-| `Editor.java` | **the controller**: every decision (what a typed path names, whether a file is already open, when closing needs a question, what the status line says, what comes back next time) as a declared step on one immutable state, held by a ledger. What the person does reaches it as a flow's step (`Flow.step(State.class, Editor::open)`), and each reply of a job it asked runs one of its own; closing tabs is a flow of its steps, and quitting a chain, each waiting on the person and the disk without anything waiting on a thread. It needs no lock, because only its steps change its state and they run one at a time. |
-| `Doc.java` | the shape of the session (which files, which in front, which unsaved, which folder) as one immutable value, part of the editor's state. |
-| `ReadFile.java`, `WriteFile.java`, `FindPath.java`, `CreateFile.java`, `ReadSession.java`, `WriteSession.java`, `ListFolder.java`, `MarkText.java` | the jobs: every touch of the disk, on the offload lane. What can go wrong is part of the reply. |
-| `TextFile.java`, `Markdown.java` | the policy between bytes and text, and Markdown as spans: pure functions. |
-| `Core.java` | the list of this module's component and jobs. The processor compiling `-gui` sees only `-gui`'s sources, so this list, named among `DistinctionGraphsApp`'s starters, is how the wiring hears of them. A new component or job goes on it. |
+| `graph/Value.java` | an exact value, `(a + b√d)/c`. |
+| `graph/Graph.java`, `Place.java`, `Distinction.java`, `Op.java` | the graph: places, and the distinctions that name them. Two distinctions are connected exactly when they name one place. |
+| `graph/Solver.java` | **what a graph says**: closing, completing and opening until nothing more follows, trying both ways round for each opened pair. A pure function, giving a `Solution`: each value with its reason (`Finding`), the choices, the clashes. |
+| `Board.java`, `Explain.java` | what the view shows, and the questions it asks of it: how a place stands, which way a wire goes, what the pick rests on, and the words for it. |
+| `Explorer.java` | **the controller**: what is open, given, exchanged and picked, as declared steps on one immutable state. Every step ends by sending the whole `Board`. |
+| `BoardMessages.java` | the messages: what a flow asks of the explorer, and the layout job's request and reply. |
+| `Arrange.java` | the job that lays a graph out. |
+| `Examples.java` | the graphs on the left. |
+| `Core.java` | the list of this module's component and jobs. A new one goes on it, or nothing builds it. |
 
 **`distinction-graphs-gui`, the view and the framework integration.**
 
 | File | What belongs in it |
 | --- | --- |
-| `Recipes.java` | **what this module builds.** One `@Provides` method per part; `DistinctionGraphsAppWiring`, which builds them and the components and jobs in order, is generated while it compiles. A part's phase is the latest phase of anything it takes, so there is none to declare. |
-| `View.java` | **the view**, a `@View`: run on the GUI thread in each frame. It shows what the editor says (`AddTab` is a tab), and a flow reads it (which tab, what text to save) or tells it what to show. It hears no widget and decides nothing. |
-| `EditorFlows.java`, `NavigatorFlows.java` | **the interactions**, one flow each: what the person does to the tabs, the documents, the keys, the path bar and the tree, each started on its widget's address, with every step named and run where it belongs: a read of the view, a step of the editor, a job, a tell. |
-| `Intent.java` | what a key chord asks: the message the gesture was declared to send, which starts the `commands` flows. |
-| `Ui.java` | the window. Holds no state; it shows what the view hands it. |
-| `Workspace.java`, `Buffer.java` | the tab bar and one `Buffer` per tab: a `TextField`, its spans, its save bookkeeping. |
-| `Navigator.java` | the path bar and the file tree. The tree asks for each level by message, and the `listing` flow has `ListFolder` read it, so the disk is read off the frame. |
-| `Motion.java` | the one tempo every widget moves at, on the framework's clock. |
+| `ExplorerFlows.java` | **the interactions**, one flow each. Start here. |
+| `Canvas.java` | the graph drawn: cards and joints as nodes, the wires as one picture under them, and the one motion that moves them together. |
+| `CanvasMessages.java` | what is done to the canvas (tapped, dragged, dropped), addressed as a widget's messages are, so that flows start on them. |
+| `Ui.java`, `View.java` | the window around the canvas, and the `@View` the flows' steps call. |
+| `Recipes.java` | what this module builds. `DistinctionGraphsAppWiring` is generated from it. |
+| `Intent.java` | what a key chord asks. |
+| `Look.java`, `Type.java`, `Motion.java`, `Landmarks.java` | the vocabularies: colour, size, tempo, and the names a script may depend on. |
 
-`DistinctionGraphs.java` is the entry point and the constants, and nothing else. The application edge — input, the
-clipboard, window memory, the clock, the frame loop with its wakes and its pacing, the dialogs, the command line and
-the shutdown order — is `vexelray-framework`'s. `Look.java`, `Type.java` and `Landmarks.java` are the three
-vocabularies: colour, size, and the names an automation script is allowed to depend on.
+### Asking, and showing
 
-### Messages
-
-Every message is a record, and the topic it travels on is declared beside it and named by its type
-(`Topic.edge(Write.class)`). A part refers to a message by the type alone: a `@Subscribe` method's parameter, a
-`Sender<Write>`, a job's `run`, a class literal in `@Hears`, a flow's `.then(Open.class, ...)`. There is no topic name to misspell, and a record with no
-topic is a compile error wherever it is heard or sent.
-
-**One file per feature, never one file for all of them.** The records a feature's parts say to each other live in
-that feature's own `…Messages` file: `FileMessages` holds the disk's jobs and nothing else, and the worked examples
-keep theirs in their own package (`LaterMessages`). A new feature gets a new file rather than a section of an existing
-one, so adding it touches nothing shared, and taking it out is deleting its files. A message goes with the feature
-whose meaning it carries, whoever sends it: a job's request and reply with the job, what the person did to a tab with
-the editor's tabs.
-
-**A record crosses as itself.** The processor refuses a payload that is not deeply immutable (T2.4). A list may cross
-when what it holds may, and the list itself must not change after it is sent, which no type can show: so a record
-that holds one copies it in its constructor, and no sender can get that wrong.
-
-**To follow the messages**, read what the program declared rather than searching for it: `ottermate bus graph` lists
-every part, what it hears and what it publishes, and the Inspector draws the same graph from a running application,
-lighting each arrow as a message crosses it.
-
-### Flows
-
-**An interaction is a flow**, written in one place: a `@Flows` class's static methods, one per interaction. It says
-what starts it (a widget's message, by the widget's address), every step after, where each runs, and what a second
-start does to a run still open. `EditorFlows.fronting`, whole:
+Every interaction is a flow, and they come in two halves. **Asking** starts on what the person did and ends in one of
+the explorer's steps:
 
 ```java
-return Flow.on(Tabs.Selected.class, DOCUMENTS)                           // a tab chosen in the tab bar
-        .then(Tabs.Selected.class, Flow.read(View.class, EditorFlows::frontOf))   // which document that is
-        .then(Fronted.class, Flow.tell(View.class, EditorFlows::position))        // its caret on the status line
-        .then(Fronted.class, Flow.step(State.class, Editor::fronted))             // the editor puts it in front
-        .retrigger(Retrigger.RESTART);                                    // a newer choice cuts this one
+return Flow.on(TextField.Submitted.class, VALUE)                                  // Enter in the value field
+        .then(TextField.Submitted.class, Flow.decide(ExplorerFlows::give))        // what that asks
+        .then(Give.class, Flow.step(State.class, Explorer::give))                 // the explorer decides
+        .retrigger(Retrigger.MANY);                                               // no press is lost to the next
 ```
 
-No view hears a widget, and no part holds a `Sender` for what the person did: the processor writes the wiring each
-step needs. A step is one of a few kinds: `read` asks the view something only it knows (the text to save), `tell` has
-it show something, `step` runs one of the editor's steps, `work` asks a job, `decide` is a pure function, and a wait
-(`any`, `none`, `during`) holds the run for the person or the clock. A step that finds nothing (a read of a tab that
-is gone) ends the run quietly. The worked examples have a recipe for each kind of interaction: the `interact` one
-writes them on the view alone, and the `later` one waits in a flow and decides in `-core`.
+**Showing** is one flow, whatever was asked: it starts on the `Board` the step sent, and plays the view to it.
 
-The Inspector shows each run of a flow as one interaction, with every message it caused inside it.
+```java
+return Flow.on(Board.class)
+        .then(Board.class, Flow.play(View.class, ExplorerFlows::show))
+        .retrigger(Retrigger.RESTART);                                            // a newer board cuts the glide
+```
 
-### Phases
-
-A phase is a **correctness** constraint rather than a scheduling detail, and having them as a type is what makes the
-constraints structural instead of remembered:
-
-| phase | what exists by then |
-| --- | --- |
-| `CONFIG` | the settings store and the look — values, before there is a `Gui` to apply them to |
-| `MODEL` | what the application knows, before there is anything to draw it with |
-| `GUI` | the `Gui` and the clock; the theme applied and the zoom range set, before the first widget |
-| `TREE` | the widgets: the first phase a part is handed the `Gui`, so anything taking it lands here. Buildable with no window, which is what lets a test build it with no GPU |
-| `WINDOW` | the device and the window handle. Main-thread from here on |
-| `ATTACH` | anything that needed the handle: chrome controls, the close gate, the driving socket |
-
-Open `distinction-graphs-gui/target/generated-sources/annotations/.../DistinctionGraphsAppWiring.java` after a build to see which part landed where.
+So the view has no `@Subscribe` and hears no widget, a new command never thinks about animation, and pressing faster
+than things glide ends at the last thing pressed. Dragging is a flow on the view alone (`during` the moves, `until` the
+drop), so a card is under the pointer in the frame it moved; the explorer hears once, at the drop.
 
 ### Threading, in one paragraph
 
-The GUI loop runs on the main thread, which owns Vulkan, the window and present, and nothing of this application's
-runs there but the view, which is presentation and nothing else (threading.md, T7.4). The editor runs on the
-framework's logic lane and the view on the GUI thread, in each frame's widget tick; each handles one message at a
-time and owns its state outright, so there is no lock anywhere in the application. The editor's state is changed only
-by its declared steps, which the processor reads: a step that touches the disk, waits or reaches outside itself does
-not compile. A widget says what it did as a message, which starts a flow in the frame the input arrived, and a key
-chord or a menu item is declared with the message it sends, so nothing of the application's runs at the click. Every
-read and write of a file is a job on the offload lane, so a slow disk is a slow reply and never a frozen window (the
-lanes are named in the framework's `docs/threading.md`).
-
-Two things follow from messages, and both are written where they bite. **One run's steps keep their order, and
-runs of different flows keep none**: the editor hears that a document went unsaved a moment after the keystroke, by
-the `editing` flow, so whatever must be exact at the moment it is asked reads the view, which knows first (Save and
-Close take the tabs' text and state from the view as they ask). **Jobs are in no order at all**: so the restored session asks for one file at a time. The processor
-checks every message it can see: a mailbox's payload is deeply immutable, a topic carries one type, and no cycle of
-sends can block.
-
-### Spans
-
-`Markdown.spans` is a pure function from text to `Span`s (foreground, background, underline). After each edit
-the `colouring` flow asks `MarkText` for them on the offload lane, and the view applies the answer only if the field
-still says the text it was computed for. The text is never changed; the field draws the colours and moves each span with its text as you type. A `.txt` file gets none.
+The GUI loop runs on the main thread, which owns Vulkan, the window and present. The explorer runs on the framework's
+logic lane and the view on the GUI thread, in each frame; each handles one message at a time and owns its state
+outright, so there is no lock anywhere here. The explorer's state is changed only by its declared steps, which the
+processor reads: one that waits or reaches outside itself does not compile. The layout is a job on the offload lane.
+Jobs are in no order, so a layout names the example it was for, and one that comes back late is dropped.
 
 ### Motion
 
-The widgets animate only when handed a ramp, and without one they cut — so leaving the clock out costs no error,
-only a stiffer window. `Motion` makes the ramps from the framework's clock: the tabs slide, folders open, and a cue
-rings a tab you asked to open that was already open, or the status line when something was refused.
+The framework fades every colour and word that changes. Positions are the canvas's: a card that slid by itself would
+leave its wires behind, since they are a picture. So everything drawn has numbers it is at and numbers it is going to,
+and one played motion takes them all across together, from wherever the last one had got to.
 
 ## The stack
 
@@ -254,7 +192,7 @@ plugin) name a version of their own, because a BOM cannot manage a plugin.
 | --- | --- |
 | `vexelray-framework-api`, `vexelray-gui-core` | all `-core` builds against: the annotations (the window's, and the runtime's generic ones, `dev.vexelray.runtime.api`, which `-api` brings), and the values (a span, a colour, the settings store) and the bus that are safe from any thread |
 | `vexelray-framework-shell`, `-automation`, `-processor` | the application edge, the driving socket, and the processor that checks both modules and writes the wiring (`vexelray-runtime`'s, with the framework's GUI profile) |
-| `vexelray-gui-widget` | the widgets: `Tabs`, `TreeView`, `TextField`, `SplitPane`, `StatusBar`, `Cues` |
+| `vexelray-gui-widget` | the widgets: `Button`, `TextField`, `StatusBar`, `Cues` |
 | `vexelray-gui-krono` | the clock: every transition and cue |
 | `vexelray-gui-automation` | driving the running app the way a person does — a debugging instrument |
 | `tactroller-atchung` | keyboard and pointer input onto an atchung bus (brings `atchung-core`) |
@@ -304,12 +242,12 @@ Say what the picture is *of* with options, and `ottermate` sets it first and sto
 
 ```
 ottermate --zoom 1.5 --dpi 2 --size 1600x900 shot big.png --launch ...   # pixels
-ottermate --size 36emx20em shot smallest.png --launch ...                # the minimum, in em
+ottermate --size 64emx34em shot smallest.png --launch ...                # the minimum, in em
 ```
 
-The landmarks in `Landmarks.java` are the names a script uses: `await status.file notes.md` waits for a file to be in
-front, and `await path <folder>` for the navigator to be showing one. Work that shows nothing is waited on as the
-message that says it is done: `hear Written` before the save, then `await heard Written notes.md` (any topic line of
+The landmarks in `Landmarks.java` are the names a script uses: `click place.golden-0` picks a place, and
+`await picked.steps <text>` waits for how it was reached. Work that shows nothing is waited on as the
+message that says it is done: `hear Dropped` before a drag, then `await heard Dropped golden-2` (any topic line of
 `ottermate bus graph`). `ottermate help` lists every verb.
 
 ## Logging
@@ -323,19 +261,24 @@ The framework configures logging for you, before anything else runs, and the def
 | driven by `ottermate` or `-Dautomation` | debug | `…/distinction-graphs.log`, **trace**, with a probe trace beside it |
 | a native image | warnings | `~/.distinction-graphs/logs/distinction-graphs.log`, info |
 
-Write to it with a logger, not `System.out` — the jobs do, as `distinction-graphs.files`:
+Write to it with a logger, not `System.out`:
 
 ```java
-private static final Log LOG = Log.of("distinction-graphs.files");   // sibarum.probe.Log
-LOG.warn("could not save {}", path, exception);               // the exception goes last; its stack reaches the file
+private static final Log LOG = Log.of("distinction-graphs.canvas");   // sibarum.probe.Log
+LOG.warn("could not draw {}", place, exception);               // the exception goes last; its stack reaches the file
 ```
 
-`--log=debug` (or `off`) changes the level for one launch, and `-Dlog.level.distinction-graphs.files=trace` raises one
+`--log=debug` (or `off`) changes the level for one launch, and `-Dlog.level.distinction-graphs.canvas=trace` raises one
 logger. Levels, settings and the rules for what belongs at which level are in `atchung/docs/logging.md`.
 
 ## The three documents
 
-`docs/framework-notes.md` and `docs/TODO.md` start nearly empty and are meant to be filled in as you go. See the note
+`docs/framework-notes.md` is what the framework lacked and `docs/TODO.md` what this application does. See the note
 at the top of the first one — it is the more important of the two. `docs/retrospective.md` is filled in at the end of
 each milestone: the pass over the notes that looks for what they have in common, and the one the framework reads
 first.
+
+## Licence
+
+The code is under the Apache License 2.0 ([LICENSE](LICENSE)), and the documentation under CC BY 4.0
+([LICENSE-docs](LICENSE-docs)). [NOTICE](NOTICE) says who holds it.

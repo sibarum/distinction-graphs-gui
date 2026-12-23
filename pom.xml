@@ -17,7 +17,7 @@
     <!--
       Two modules, split where the dependency edge falls:
 
-        distinction-graphs-core   the controller: the editor, which decides, and the jobs that touch the disk. Builds
+        distinction-graphs-core   the controller: the explorer, which decides, and the graph it asks. Builds
                              against the framework's annotations, the bus and vexelray-gui-core's values, and no
                              widget, so its tests need no window.
         distinction-graphs-gui    the view: the window, the widgets and the framework integration. The application's
@@ -153,7 +153,7 @@
                 <configuration>
                     <release>${maven.compiler.release}</release>
                     <!-- The framework's annotation processor, in both modules: what its vocabulary calls a compile error
-                         is one in -core as well, where the editor's mailboxes and the jobs' messages are checked as a
+                         is one in -core as well, where the explorer's mailbox and the job's messages are checked as a
                          library. In -gui it also writes the wiring. Named rather than found, because since JDK 23 javac
                          runs no processor it merely finds on the class path. No version: the plugin takes it from
                          vexelray-bom, as the dependencies do. -->

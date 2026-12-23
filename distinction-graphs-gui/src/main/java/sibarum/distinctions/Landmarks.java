@@ -1,38 +1,51 @@
 package sibarum.distinctions;
 
+import sibarum.distinctions.core.Picked;
+
 /**
- * Every name an automation script may write down, in one place.
- *
- * <p><b>A ref is minted per run; a landmark still means something tomorrow.</b> That is the whole distinction
- * (vexelray-gui/docs/automation.md 5), and it is why these are constants rather than string literals scattered
- * through the view: a landmark is a published contract, so renaming one breaks a script somebody else wrote, and
- * the compiler should be the thing that notices.
- *
- * <p>Where you can, carry <em>state in the accessible name</em>. {@code await <landmark> <text>} is how a driver
- * waits for the application to be ready, and it needs no hook when readiness is declared somewhere the read-model
- * can already see. {@link #STATUS_FILE} works that way: its name is the front tab's title, dot and all, so
- * {@code await status.file notes.md} waits for a file to open and {@code await status.file •} for it to go
- * unsaved.
+ * Every name an automation script may write down, in one place. A landmark is a published contract: renaming one breaks
+ * a script somebody else wrote, so it is a constant here and never a literal in the view. A widget's name on the bus is
+ * the same word, so {@code main.<landmark>} is where a flow hears it.
  */
 final class Landmarks {
 
-    /** The tab bar and its pages. */
-    static final String TABS = "tabs";
+    /** The canvas, and what is on it: {@code place.golden-3}, {@code distinction.golden-0}. */
+    static final String CANVAS = "canvas";
+    static final String PLACE = "place.";
+    static final String DISTINCTION = "distinction.";
 
-    /** What the editor area shows when no file is open. */
-    static final String EMPTY = "empty";
+    /** The graph's name and what it shows, over the canvas; and what lays it out afresh. */
+    static final String NAME = "graph.name";
+    static final String ABOUT = "graph.about";
+    static final String TIDY = "tidy";
 
-    /** The navigator's path bar: type a folder to show it, a file to open it, a new name to create it. */
-    static final String PATH = "path";
+    /** One for each example: {@code example.golden}. */
+    static final String EXAMPLE = "example.";
 
-    /** The navigator's tree. */
-    static final String TREE = "navigator";
+    /** What is picked: its name, how it stands, the value to give it, and how its value was reached. */
+    static final String PICKED = "picked";
+    static final String STANDING = "picked.standing";
+    static final String VALUE = "picked.value";
+    static final String LET_GO = "picked.let-go";
+    static final String EXCHANGE = "picked.exchange";
+    static final String STEPS = "picked.steps";
 
-    /** The status line, and its three slots. */
+    /** The status line, and its two slots. */
     static final String STATUS = "status";
-    static final String STATUS_FILE = "status.file";
+    static final String STATUS_SUMMARY = "status.summary";
     static final String STATUS_MESSAGE = "status.message";
-    static final String STATUS_POSITION = "status.position";
+
+    static String place(String example, int id) {
+        return PLACE + example + "-" + id;
+    }
+
+    static String distinction(String example, int id) {
+        return DISTINCTION + example + "-" + id;
+    }
+
+    static String of(String example, Picked what) {
+        return what.isPlace() ? place(example, what.id()) : distinction(example, what.id());
+    }
 
     private Landmarks() {
     }

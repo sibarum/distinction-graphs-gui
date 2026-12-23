@@ -109,11 +109,14 @@ final class Look {
     private static final Color LIGHT_EMPHASIS = Oklab.polar(0.5300, 0.1100, 75.00).toColor();
 
     /**
-     * Emphasis in Markdown, which the framework does not name: a warm gold, so it reads as a second voice beside the
-     * accent's headings and links rather than as another shade of them. The atlas has one weight, so emphasis is a
-     * colour rather than a bold face. A role, with an answer in each look, so it follows the person's choice.
+     * A second voice beside the accent, which the framework does not name: a warm gold, for what is computed but not
+     * settled, a pair whose sides may be exchanged. It has to be told from the accent (given) and from success
+     * (computed). A role, with an answer in each look, so it follows the person's choice.
      */
     static final Role EMPHASIS = p -> p.equals(LIGHT_PALETTE) ? LIGHT_EMPHASIS : DARK_EMPHASIS;
+
+    /** A card the person gave a value: the page, a fifth of the way to the accent. Filled, where a computed one is not. */
+    static final Role GIVEN_FILL = p -> Color.lerp(Role.PAGE.of(p), Role.ACCENT.of(p), .2f);
 
     private Look() {
     }

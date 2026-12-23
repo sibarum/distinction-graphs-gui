@@ -1,47 +1,52 @@
 # Working in Distinction Graphs
 
-Distinction Graphs is a VexelRay desktop application, generated from `vexelray-framework`'s `vexel-desktop` template. It
-started as the template's reference application, a small tabbed text editor with a file navigator, and is being
-turned into something else. [README.md](README.md) is the tour: read its *How it is put together* section before
-changing anything, and its *Messages* section before adding a part.
+Distinction Graphs draws `cott-lean`'s distinction graphs: what connects to what, which values are given and which are
+computed. It is a VexelRay desktop application, generated from `vexelray-framework`'s `vexel-desktop` template.
+[docs/plan.md](docs/plan.md) is where it is going.
+[README.md](README.md) is the tour: read its *How it is put together* section before
+changing anything, and its *Asking, and showing* section before adding an interaction.
 
 ## Where things are
 
-- **Two modules.** `distinction-graphs-core` is the controller: `Editor.java`, which makes every decision as declared steps
-  on one state, and the jobs that touch the disk. `distinction-graphs-gui` is the view and the framework integration:
-  `View.java`, a `@View` on the GUI thread that shows what the editor decides, the flows that carry what the person
-  does (`EditorFlows.java`, `NavigatorFlows.java`), and everything about the window. Run every `mvn` command from
+- **Two modules.** `distinction-graphs-core` is the controller: `Explorer.java`, which makes every decision as declared steps
+  on one state, the pure model it asks (`graph/`), and the layout job. `distinction-graphs-gui` is the view and the framework integration:
+  `View.java`, a `@View` on the GUI thread that shows what the explorer decides, the flows that carry what the person
+  does (`ExplorerFlows.java`), and everything about the window. Run every `mvn` command from
   this folder, the parent of both.
 - **The parts talk by messages, and nothing else.** Every message is a record in its feature's own file in `-core`
-  (`EditorMessages.java`, `FileMessages.java`, ...), and a new feature gets a new file rather than a section of
+  (`BoardMessages.java`), and a new feature gets a new file rather than a section of
   another's. A part never holds another part across lanes (the processor refuses it), so a new feature is a message,
   a mailbox (`@Subscribe`) where it arrives, and a `@Publishes` where it is sent. If message passing is awkward for
   something, stop and say so rather than reaching around it with a shared object or a callback.
 - **What the person does is a flow**, never a view's `@Subscribe` on a widget or a `Sender` of its own (the processor
   notes the first). A `@Flows` class has one static method per interaction: what starts it (a widget's message, by the
   widget's address), then each step, run where it belongs: `Flow.read` asks the view what only it knows, `Flow.tell`
-  has it show something, `Flow.step` runs one of the editor's steps, `Flow.work` asks a job, and a wait holds the run
-  for the person or the clock. README's *Flows* has one whole; the worked examples have a recipe for each kind.
+  has it show something, `Flow.step` runs one of the explorer's steps, `Flow.work` asks a job, and a wait holds the run
+  for the person or the clock. README's *Asking, and showing* has two whole. Every step ends by
+  sending the whole `Board`, and one flow shows it: a new command is an asking flow and never shows anything itself.
 - **Disk and anything else slow is a `@Job`**: a request on a topic, a reply on another, run on the offload lane. What
   can go wrong is a field of the reply, never a throw.
 - **`Recipes.java`** is what `-gui` builds: one `@Provides` method per part. `DistinctionGraphsAppWiring` is generated from
   it, the components and the jobs by an annotation processor while `-gui` compiles. Nobody writes it, so never create
   or edit a file of that name. After a build it is in `distinction-graphs-gui/target/generated-sources/annotations/`, and it
   shows what is built in which phase.
-- **The editor's state changes only by its steps.** Everything it knows is one immutable `Editor.State` on a ledger,
-  and a step is a static method `(state, message, out) → next state`, declared in `Editor`'s constructor and run on
-  each message it hears (`.on(topic, step)`), or declared by a flow (`Flow.step(State.class, Editor::open)`), which
+- **The explorer's state changes only by its steps.** Everything it knows is one immutable `Explorer.State` on a ledger,
+  and a step is a static method `(state, message, out) → next state`, declared in `Explorer`'s constructor and run on
+  each message it hears (`.on(topic, step)`), or declared by a flow (`Flow.step(State.class, Explorer::open)`), which
   hands the builder to the constructor with its steps already on it. A step sends through its `Out` and never
   touches the disk, waits, or reads anything but its state and its message: the processor refuses one that does, and
-  says what to do instead. A new decision is a new step; a new thing the editor is in the middle of is a component of
-  `State` (its `@Withers` gives it a `with…` with nothing else to edit), not a field of `Editor`. Something that waits
-  on the person or the disk is a flow (closing tabs and quitting are the examples): its step holds the run and a
-  later step resumes it. Whatever must be exact as the person asks (is anything unsaved?) is read from the view by
-  the flow, not from the editor's state, which hears of an edit a moment after it.
+  says what to do instead. A new decision is a new step; a new thing the explorer knows is a component of
+  `State` (its `@Withers` gives it a `with…` with nothing else to edit), not a field of `Explorer`. Something that waits
+  on the person or a job is a flow (`ExplorerFlows.tidying` is the example): its step holds the run or a
+  later step goes on with it. What the graph says is never in the state: `State.board()` works it out, so the two cannot
+  disagree.
 - **`-core`'s `Core.java` lists its components and jobs.** The processor compiling `-gui` cannot see `-core`'s
   sources, so a component or job missing from that list is never built, with no error. Add every new one there. A
   component that takes an `Inbox` runs on the framework's logic lane and hears through it, never through `@Subscribe`.
-- **`Doc.java`** is the session's shape, part of the editor's state, replaced and never mutated. `Ui.java` holds no
+- **`graph/`** is pure: values are exact, and `Solver` is a function. What a graph claims is `cott-lean`'s to say
+  (`Distinctions/README.md`, `Core.lean`); where the solver and the Lean disagree, the solver is wrong.
+- **`Canvas.java`** moves its own children, so that the wires go with them. Anything new drawn there has its numbers in a
+  `Going` and moves in the one motion `show` gives; never write a position anywhere else. `Ui.java` holds no
   state.
 - **`-core` builds against no widget**, so its tests need no window. Code with no `Gui` in it goes there.
 - **`Landmarks.java`** names everything an automation script may refer to. A new control a test needs to reach gets
@@ -63,7 +68,7 @@ them even when a shortcut looks harmless:
 - **Nothing reflects.** No `Class.forName`, no runtime annotation reads, no reflective serialization. This compiles to
   a GraalVM native image, and the framework's wiring is generated at compile time so that nothing needs reflection.
 - **Nothing in the frame loop allocates, logs or blocks.** No disk, no network, no locks there.
-- **Vulkan, the window and present stay on the main thread.** The editor runs on the logic lane, the view (a
+- **Vulkan, the window and present stay on the main thread.** The explorer runs on the logic lane, the view (a
   `@View`) on the GUI thread in each frame, and disk work is a job on the offload lane. The view only shows and answers:
   a widget says what it did as a message, which starts a flow, and a chord or menu item is declared with the message it
   sends, so no code of yours runs at a click. README's *Threading, in one paragraph* is the whole model. Jobs are in no order at all,
@@ -131,7 +136,4 @@ When a run fails, read `distinction-graphs-gui/target/logs/distinction-graphs.lo
   Vexplore, Rasterware, VexelRay Inspector), have solved most problems once. Find how they did it before inventing a
   way. For motion, read the framework's `docs/developers/motion.md`: a view keeps its nodes and changes them, so
   nothing on screen changes in one frame.
-- **Not an editor?** Take the template's editor out as a step of its own before adding anything, leaving the title
-  bar over an empty page with `mvn test` passing (the framework's `docs/getting-started.md`, *Turning it into your
-  application*).
-- **For anything that touches `Recipes.java`, a feature's messages, a lane or the shape of `Doc`, propose the change before making it.**
+- **For anything that touches `Recipes.java`, a feature's messages, a lane or the shape of `Board`, propose the change before making it.**

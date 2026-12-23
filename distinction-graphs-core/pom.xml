@@ -14,7 +14,7 @@
 
     <name>distinction-graphs-core</name>
     <description>
-        The controller: the editor, which decides, and the jobs that touch the disk. Reached only by messages.
+        The controller: the explorer, which decides, the graph it asks, and the layout job. Reached only by messages.
     </description>
 
     <!--
@@ -30,7 +30,7 @@
             <groupId>dev.vexelray.framework</groupId>
             <artifactId>vexelray-framework-api</artifactId>
         </dependency>
-        <!-- The command line's paths (Launch), which the editor opens once the window exists. JDK-only. -->
+        <!-- WindowOpened, which starts the first example. JDK-only. -->
         <dependency>
             <groupId>dev.vexelray.framework</groupId>
             <artifactId>vexelray-framework-core</artifactId>

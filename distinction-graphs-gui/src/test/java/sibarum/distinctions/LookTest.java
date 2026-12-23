@@ -39,13 +39,14 @@ class LookTest {
         assertReads(look, Role.DIM, 4.5, "dim text");
     }
 
-    /** Markdown's colours, the application's own role among them, read as text on the page in both looks. */
+    /** The words on the cards, the application's own role among them, read as text on the page in both looks. */
     @ParameterizedTest
     @MethodSource("looks")
     void everyTextColourOfOurOwnReadsAgainstThePage(Theme look) {
-        assertReads(look, Look.EMPHASIS, 4.5, "Markdown emphasis");
-        assertReads(look, Role.ACCENT, 4.5, "the accent, as a heading and a link");
-        assertReads(look, Role.FAINT, 3.0, "faint text, a Markdown marker and the empty-state hint");
+        assertReads(look, Look.EMPHASIS, 4.5, "what is computed but not settled");
+        assertReads(look, Role.ACCENT, 4.5, "the accent, as the word on a given card");
+        assertReads(look, Role.SUCCESS, 3.0, "success, as the word on a computed card");
+        assertReads(look, Role.FAINT, 3.0, "faint text, an open place's question mark");
     }
 
     @ParameterizedTest

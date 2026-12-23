@@ -32,5 +32,76 @@ The markers are a filter, not decoration:
 
 ## Findings
 
-*(none yet)*
 
+## FN-1 · A run cut by RESTART leaves its motion playing 🔬
+
+One flow shows every change: `Flow.on(Board.class).then(Board.class, Flow.play(View.class, ...)).retrigger(RESTART)`.
+A newer board should cut the glide to the one before. It cuts the run, but `Plays.play` starts the motion in a shred of
+its own (`Time.spork`) and keeps no hold on it, so the old motion goes on moving the same cards the new one is moving.
+This was read in the source and guarded against before it could be seen.
+
+The canvas counts the motions it gives and has all but the newest do nothing (`Canvas.newest`). It costs a counter and
+a check in each frame of each motion, and every application that plays under `RESTART` needs it, or has a
+fight between two animations that shows only when somebody is quick.
+
+Upstream: cancel the shred when its run is cut (`Superseded` is already the word for it). Until then `Flow.play`'s
+javadoc should say that a cut run's motion plays to its end.
+
+## FN-2 · A headless frame does not tick the clock, so a played step never settles 🔬
+
+`Frames.step` runs `VexelApplication.frame`, which lays the tree out but never ticks `KronoGui`. `Flow.play` runs on
+that clock, so in a test the motion never starts, the run waits out its default bound of 5 s, and the warning says to
+give it a longer `within(...)`, which would not help. Four of eight tests failed here with nothing wrong in the code.
+
+The test ticks the clock itself (`ViewTest.rolling`). That had its own trap: `KronoGui.tick(Dur elapsed)` takes the
+moment to go to, not a step, so ticking by 16 each frame stops at 16 ms.
+
+Upstream: `Frames` ticks the clock a frame at a time, by default. And call that parameter `moment`.
+
+## FN-3 · A size or a zoom set by `ottermate` becomes the person's own 🔬
+
+`ottermate --zoom 1.4 --launch ...` left `window.main.zoom=1.4` and the window's new size in the application's settings,
+so the next ordinary launch opened that way. An agent checking the smallest window changes what the person sees
+tomorrow, and nothing says so. Here the settings folder was deleted by hand afterwards.
+
+Upstream: a background run, or a view set over the automation socket, reads the settings and does not write them.
+
+## FN-4 · A drag that is followed and then kept is two flows 🔬
+
+A drag is one interaction, and `during(...).until(...)` writes it as one run. The drop should then tell the explorer, as
+that run's next link. But a flow with any `step` in it is coordinated on the logic lane, so every *move* would arrive a
+frame late for the sake of the last link. So `dragging` ends at the drop, and `dropping` starts on it.
+
+It costs a second flow and a comment, and the Inspector shows one gesture as two interactions.
+
+Upstream: coordinate each link where its step runs, or let a `during` whose step is a `tell` stay on the view whatever
+follows it.
+
+## FN-5 · What the person does on a canvas has to be said by hand 🔬
+
+The calculator's FN-11 says a node's own event cannot start a flow. It can be made to: a record of the application's
+own that implements `Addressed` starts one, is matched by a family (`main.place.*`), and works with `keyedByAddress` and
+`heardAtTrigger`, exactly as a widget's does. That is worth documenting: it was found by reading the processor's profile.
+
+What is left is the gesture itself. `NodeEvent.DRAG` and `CLICK` both report a press that wandered, so every canvas writes
+the same code to tell a tap from a drag, turn the pointer into a place, and keep it on the canvas (`Canvas.heard`, some
+30 lines).
+
+Upstream: a `Draggable` in `vexelray-gui-widget` that wraps a node and publishes `Tapped`, `Moved` and `Dropped`.
+
+## FN-6 · Wires between nodes, a third time 💡
+
+Cruncher, the Inspector and now this draw wires between nodes. The framework slides a node that layout moved, but wires
+are a picture and stay behind, so each has to take over its children's motion (`childMotion(false)`), carry its own
+positions, and trim, bow and arrow the lines. That is most of `Canvas`.
+
+Upstream: a graph pane that owns nodes, ports and wires, and moves them together. Three applications are enough to
+design it from.
+
+## FN-7 · What the template leaves to every application 🔬
+
+- **No licence.** It writes no `LICENSE`, `LICENSE-docs` or `NOTICE`. They were copied from Cruncher.
+- **The window calls itself by its module.** The title bar shows the pom's `<name>`, which is generated as
+  `distinction-graphs-gui`, though the generator was given `--title "Distinction Graphs"`. Set by hand, as in Vexplore.
+- **An editor to remove.** Its files had to go first, 34 of them with their tests. `--modules` chooses what to add; no way was found to ask for an
+  empty window with one component, one flow and one test.

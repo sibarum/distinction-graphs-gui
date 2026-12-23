@@ -12,7 +12,7 @@
 
     <artifactId>distinction-graphs-gui</artifactId>
 
-    <name>distinction-graphs-gui</name>
+    <name>Distinction Graphs</name>
     <description>
         The view, and the framework integration: the window, the widgets, the entry point and its generated wiring.
     </description>

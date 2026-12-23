@@ -14,16 +14,14 @@ import dev.vexelray.framework.shell.VexelApplication;
  * its wakes and its pacing, installing the dialogs, parsing the command line and closing everything in the right
  * order are all done for you.
  *
- * <p>What this application builds — a text editor with tabs and a file navigator — is in two modules. This one,
- * {@code -gui}, is the view: {@link Recipes}, one method per part, and the {@link View}, which shows what the editor
- * decides. {@code -core} is the controller: the editor, which decides, and the jobs that touch the disk. They talk by
- * messages and nothing else, each feature's in a file of its own in {@code -core} ({@code EditorMessages},
- * {@code FileMessages}, ...). {@code DistinctionGraphsAppWiring}, which builds all of it in order, is generated from them
- * and from the {@code @VexelApp} on {@code DistinctionGraphsApp} while this module compiles — so the facts below are stated once, here, and the wiring reads them.
+ * <p>What this application builds is in two modules. This one, {@code -gui}, is the view: {@link Recipes}, one method
+ * per part, the {@link View} and its {@link Canvas}, and {@link ExplorerFlows}, what the person can do. {@code -core} is
+ * the controller: the explorer, which decides, and the graph it asks. They talk by messages and nothing else.
+ * {@code DistinctionGraphsAppWiring}, which builds all of it in order, is generated from them and from the
+ * {@code @VexelApp} on {@code DistinctionGraphsApp} while this module compiles, so the facts below are stated once, here.
  *
  * <pre>
- * DistinctionGraphs                     the editor, on the folder it was last showing (or the working directory)
- * DistinctionGraphs &lt;path&gt;...          open these: a folder becomes the navigator's root, a file a tab
+ * DistinctionGraphs                     the window, on the first example
  * DistinctionGraphs &lt;frames&gt;            run a fixed number of frames and quit (a script, not a session)
  * DistinctionGraphs --key=value         override a setting for this launch
  * </pre>
@@ -56,15 +54,15 @@ public final class DistinctionGraphs {
     static final String ICON = "/distinction-graphs.ico";
 
     /**
-     * The smallest this UI is still coherent at, in root ems — a floor, not the design size: a navigator and a
-     * document side by side, each still wide enough to read.
+     * The smallest this UI is still coherent at, in root ems — a floor, not the design size: both panels, and a
+     * canvas four cards wide between them.
      *
      * <p>Named here rather than written at each use because it is read from two places that have to agree:
      * {@link Recipes#look} declares it to the framework, and a screenshot at exactly the minimum
-     * ({@code ottermate --size 36emx20em shot}) is the picture that shows a panel outgrowing it.
+     * ({@code ottermate --size 64emx34em shot}) is the picture that shows a panel outgrowing it.
      */
-    static final float MIN_W_EM = 36;
-    static final float MIN_H_EM = 20;
+    static final float MIN_W_EM = 64;
+    static final float MIN_H_EM = 34;
 
     /**
      * Entry point.
