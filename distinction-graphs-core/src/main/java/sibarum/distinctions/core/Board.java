@@ -2,6 +2,7 @@ package sibarum.distinctions.core;
 
 import dev.vexelray.runtime.api.TopicKind;
 import sibarum.atchung.Topic;
+import sibarum.distinctions.core.graph.Build;
 import sibarum.distinctions.core.graph.Distinction;
 import sibarum.distinctions.core.graph.Finding;
 import sibarum.distinctions.core.graph.Graph;
@@ -14,6 +15,7 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Optional;
 import java.util.OptionalInt;
 import java.util.Set;
 
@@ -21,17 +23,60 @@ import java.util.Set;
  * What the view shows: a graph, how it reads, and what is picked. The questions a view asks of these are answered here,
  * where a test needs no window.
  *
- * @param example the key of the example this is
- * @param about   what the graph is, in a sentence or two
+ * @param sheet   the graph open, with its name
  * @param message the last thing said about what the person did, or empty
  * @param alert   whether {@code message} is a refusal
+ * @param joining what is half done to two places, waiting on the other
+ * @param own     the person's own graphs, by key, in the order they were made
+ * @param undo    what there is to undo and redo
  */
-public record Board(String example, String name, String about, Graph graph, Solution solution, Picked picked,
-                    String message, boolean alert) {
+public record Board(Sheet sheet, Solution solution, Picked picked, String message, boolean alert,
+                    Optional<Joining> joining, List<Own> own, Undoable undo) {
 
     /** Everything, every time, so only the newest matters. */
     @TopicKind(TopicKind.Kind.STATE)
     public static final Topic<Board> TOPIC = Topic.state(Board.class);
+
+    /** One of the person's own graphs, in the list of them. */
+    public record Own(String key, String name) {
+    }
+
+    /**
+     * What there is to undo, for the window's own history to keep in step with: Ctrl+Z is the window's, and a field being
+     * typed in has it first.
+     *
+     * @param era  changes when the past is forgotten, as another graph is opened
+     * @param made how many changes were ever made, undoing aside
+     * @param past how many can be undone now
+     * @param next how many can be redone
+     */
+    public record Undoable(long era, long made, int past, int next) {
+    }
+
+    public Board {
+        own = List.copyOf(own);
+    }
+
+    public String key() {
+        return sheet.key();
+    }
+
+    public String name() {
+        return sheet.name();
+    }
+
+    public String about() {
+        return sheet.about();
+    }
+
+    public Graph graph() {
+        return sheet.graph();
+    }
+
+    /** Whether the picked place is one that several distinctions, or one twice, have in common. */
+    public boolean parts() {
+        return picked.isPlace() && Build.uses(graph(), picked.id()) > 1;
+    }
 
     /** How a place stands: where its value comes from, and whether it is settled. */
     public enum Standing {
@@ -81,7 +126,7 @@ public record Board(String example, String name, String about, Graph graph, Solu
     /** Whether something said about {@code place} does not hold. */
     public boolean clashes(int place) {
         return solution.clashes().stream()
-                .anyMatch(c -> graph.distinction(c.distinction()).closing(c.op()).orElse(-1) == place);
+                .anyMatch(c -> graph().distinction(c.distinction()).closing(c.op()).orElse(-1) == place);
     }
 
     public boolean clashesAt(int distinction) {
@@ -91,7 +136,7 @@ public record Board(String example, String name, String about, Graph graph, Solu
     /** Every wire, a distinction's sides first. */
     public List<Wire> wires() {
         List<Wire> out = new ArrayList<>();
-        for (Distinction d : graph.distinctions()) {
+        for (Distinction d : graph().distinctions()) {
             out.add(wire(d, d.a(), Leg.SIDE));
             out.add(wire(d, d.b(), Leg.SIDE));
             d.sum().ifPresent(p -> out.add(wire(d, p, Leg.PLUS)));
@@ -134,21 +179,21 @@ public record Board(String example, String name, String about, Graph graph, Solu
             Set<Integer> out = new HashSet<>(solution.restsOn(picked.id()));
             out.add(picked.id());
             for (int d : against()) {
-                for (int side : List.of(graph.distinction(d).a(), graph.distinction(d).b())) {
+                for (int side : List.of(graph().distinction(d).a(), graph().distinction(d).b())) {
                     out.add(side);
                     out.addAll(solution.restsOn(side));
                 }
             }
             return out;
         }
-        return picked.isDistinction() ? graph.distinction(picked.id()).places() : Set.of();
+        return picked.isDistinction() ? graph().distinction(picked.id()).places() : Set.of();
     }
 
     /** The distinctions whose sides do not close to the picked place's value. */
     private Set<Integer> against() {
         Set<Integer> out = new HashSet<>();
         for (Solution.Clash c : solution.clashes()) {
-            if (picked.isPlace() && graph.distinction(c.distinction()).closing(c.op()).orElse(-1) == picked.id()) {
+            if (picked.isPlace() && graph().distinction(c.distinction()).closing(c.op()).orElse(-1) == picked.id()) {
                 out.add(c.distinction());
             }
         }
@@ -199,7 +244,7 @@ public record Board(String example, String name, String about, Graph graph, Solu
     /** Everything about the graph in one line. */
     public String summary() {
         int[] n = new int[Standing.values().length];
-        graph.places().forEach(p -> n[standing(p.id()).ordinal()]++);
+        graph().places().forEach(p -> n[standing(p.id()).ordinal()]++);
         List<String> parts = new ArrayList<>();
         for (Standing s : Standing.values()) {
             if (n[s.ordinal()] > 0) {
@@ -210,6 +255,6 @@ public record Board(String example, String name, String about, Graph graph, Solu
         if (clashes > 0) {
             parts.add(clashes + (clashes == 1 ? " closing does not hold" : " closings do not hold"));
         }
-        return String.join(", ", parts);
+        return parts.isEmpty() ? "Nothing here yet" : String.join(", ", parts);
     }
 }

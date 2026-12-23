@@ -43,6 +43,11 @@ changing anything, and its *Asking, and showing* section before adding an intera
 - **`-core`'s `Core.java` lists its components and jobs.** The processor compiling `-gui` cannot see `-core`'s
   sources, so a component or job missing from that list is never built, with no error. Add every new one there. A
   component that takes an `Inbox` runs on the framework's logic lane and hears through it, never through `@Subscribe`.
+- **A change to a graph is a function in `graph/Build.java`**, then a step that calls `mine(s)` first, so that an example
+  is copied and never changed, and `changed(...)`, which is what makes it undoable and kept. Never replace `State.sheet` any
+  other way. A command is one `Intent.Command`, which is its button, its chord and what it asks.
+- **Run the application with a home of its own** when checking it (`-Dapp.jvmArgs=-Ddistinction-graphs.home=target/check-home`):
+  the person's graphs and settings are in the real one. `ViewTest` sets its own.
 - **`graph/`** is pure: values are exact, and `Solver` is a function. What a graph claims is `cott-lean`'s to say
   (`Distinctions/README.md`, `Core.lean`); where the solver and the Lean disagree, the solver is wrong.
 - **`Canvas.java`** moves its own children, so that the wires go with them. Anything new drawn there has its numbers in a
@@ -107,7 +112,8 @@ that it looks or behaves right. Drive it with `ottermate`, the stack's automatio
 `vexelray-gui/docs/guides/ottermate.md`), and look at the screenshot before saying it works:
 
 ```
-ottermate --script check.txt --launch mvn.cmd compile exec:exec -Dautomation=0
+ottermate --script checks/build.txt --launch mvn.cmd compile exec:exec -Dautomation=0 \
+          -Dapp.jvmArgs=-Ddistinction-graphs.home=target/check-home
 ```
 
 A script is one command per line: `settle`, `tree`, `click <landmark>`, `type <text>`, `key CTRL+S`,

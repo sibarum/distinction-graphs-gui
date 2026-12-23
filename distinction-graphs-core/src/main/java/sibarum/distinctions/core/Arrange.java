@@ -56,7 +56,7 @@ public final class Arrange {
         for (int i = 0; i < places; i++) {
             out.put(g.places().get(i).id(), new At(fit(x, places, i, EDGE_X), fit(y, places, i, EDGE_Y)));
         }
-        return new LaidOut(l.example(), out);
+        return new LaidOut(l.key(), out);
     }
 
     private static void relax(Graph g, Map<Integer, Integer> index, int places, double[] x, double[] y, double rest,

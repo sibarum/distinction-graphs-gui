@@ -15,6 +15,10 @@ public final class Examples {
      * @param key stable: a control's address ends in it
      */
     public record Example(String key, String name, String about, Graph graph) {
+
+        Sheet sheet() {
+            return new Sheet(key, name, about, graph, java.util.Set.of());
+        }
     }
 
     /** In the order they are best met. */

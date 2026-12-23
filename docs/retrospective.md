@@ -83,3 +83,46 @@ about animation, and a hurried person ends at the last thing they asked. The tem
 - **`ottermate --launch`.** The whole main path in the real window, launched, driven and stopped, in about 11 seconds.
   That is fast enough to look after every change, so it was.
 - **Roles.** The light look was never thought about until it was photographed, and it was right.
+
+## Milestone 2, *Build one* · 2026-12-23
+
+3 findings (FN-8 to FN-10), and FN-3 found to have a way round it. One is architectural (FN-8).
+
+### The shapes
+
+| | The promise | What happened | How it looked |
+| --- | --- | --- | --- |
+| **State in a component, undo in the window** | the logic lane owns what is true (FN-8) | the window owns Ctrl+Z | an application with two pasts, kept in step by counting |
+| **A test touches nothing of the person's** | the tree is built headless and whole (FN-3) | whole includes their home folder | nothing at all, until an application keeps something there |
+
+### What would stop each
+
+1. **A ledger that can be undone**, and a window history that knows of it.
+2. **A headless tree with a home of its own**, unless a test asks for the real one.
+
+### The Flow API, again
+
+Twelve things a person can now ask of a graph, each a button and most a chord, are one flow of thirteen branches. A
+new one is an `Intent.Command`, a step and a line in the flow; forgetting the line is the one mistake left, since a decided
+message no branch takes ends the run without a word. The question before a graph is lost is the same flow, held
+for the person: `holdForPerson` in the step that asks, `resume` when the answer comes. Starting is a flow too, so the
+explorer no longer hears the window open.
+
+What was missing in milestone 1 was not missed here: nothing new had to be split or worked around for latency.
+
+### My own mistakes
+
+- **Put what is new in the nearest gap, and tested that no card covers another.** It passed, and the first picture had
+  the joint on top of a card: the test asked about what I had thought of. Placement now counts joints, wires and
+  crossings, and the test asks whether what is built can be seen.
+- **Let a copy keep its example's description.** "Both sides are given, so both closings follow" over a graph where
+  they do not. Words that describe a thing go stale when the thing can change.
+- **Waited for "four cards" when four were on their way out.** The test then said the app did not animate, and it did.
+  Wait for the thing itself, by its name.
+
+### What to keep exactly as it is
+
+- **`@Withers` and declared steps.** The explorer went from 8 steps to 19 and from 6 things known to 13, and no step
+  that existed had to be rewritten for its state's new shape alone.
+- **`-D<name>.home`.** One property, and every check has a world of its own. It also let two run side by side.
+- **`Settings`, `AppHome` and jobs with failures in the reply.** Saving took thought about order, and no debugging.

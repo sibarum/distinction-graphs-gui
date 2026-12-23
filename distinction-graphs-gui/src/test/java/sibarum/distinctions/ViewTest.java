@@ -1,16 +1,20 @@
 package sibarum.distinctions;
 
 import dev.vexelray.framework.core.WindowOpened;
+import dev.vexelray.framework.shell.Dialogs;
 import dev.vexelray.framework.shell.Frames;
 import dev.vexelray.framework.shell.Heard;
 import dev.vexelray.framework.shell.Shell;
 import dev.vexelray.framework.shell.VexelApplication;
 import dev.vexelray.gui.core.Cuts;
 import dev.vexelray.gui.widget.Button;
+import dev.vexelray.gui.widget.Modal;
 import dev.vexelray.gui.widget.TextField;
+import dev.vexelray.runtime.core.Answer;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 import sibarum.distinctions.CanvasMessages.Dragged;
 import sibarum.distinctions.CanvasMessages.Dropped;
 import sibarum.distinctions.CanvasMessages.Tapped;
@@ -22,6 +26,8 @@ import sibarum.distinctions.core.Picked;
 
 import sibarum.kronometer.Dur;
 
+import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.function.BooleanSupplier;
 import java.util.function.Predicate;
@@ -37,6 +43,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 class ViewTest {
 
+    @TempDir
+    Path home;
+
     private Shell shell;
     /** How far the clock has been taken, in ms. {@code KronoGui.tick} takes the moment to go to, not a step. */
     private long clock;
@@ -49,13 +58,20 @@ class ViewTest {
 
     @BeforeEach
     void build() {
+        build("foundation");
+    }
+
+    private void build(String first) {
+        // A home of the test's own: what it makes is kept there, and the person's own graphs are never read or written.
+        System.setProperty("distinction-graphs.home", home.toString());
         wiring = new DistinctionGraphsAppWiring();
         shell = VexelApplication.tree(wiring, new String[0]);
+        shell.dialogs(new Answering());
         frames = VexelApplication.frames(shell);
         boards = frames.hear(Board.TOPIC);
         cuts = Cuts.watch(shell.gui());
         shell.bus().publish(WindowOpened.TOPIC, new WindowOpened("main"));
-        until("the first example", b -> b.example().equals("foundation"));
+        until("the first graph", b -> b.key().equals(first));
     }
 
     @AfterEach
@@ -91,12 +107,12 @@ class ViewTest {
 
     private void open(String example) {
         press(Landmarks.EXAMPLE + example);
-        until(example, b -> b.example().equals(example));
+        until(example, b -> b.key().equals(example));
     }
 
     private Board pick(int place) {
         Picked what = Picked.place(place);
-        shell.bus().publish(Tapped.TOPIC, new Tapped("main." + Landmarks.of(newest().example(), what), what));
+        shell.bus().publish(Tapped.TOPIC, new Tapped("main." + Landmarks.of(newest().key(), what), what));
         return until("place " + place + " picked", b -> b.picked().equals(what));
     }
 
@@ -124,7 +140,7 @@ class ViewTest {
         open("closing");
         pick(1);
         frames.until("the field to say what was given", rolling(() -> wiring.ui().value().text().equals("4")));
-        press(Landmarks.LET_GO);
+        press(Intent.Command.LET_GO.landmark());
         until("b to be open", b -> b.standing(1) == Standing.OPEN);
         frames.until("the field to be empty", rolling(() -> wiring.ui().value().text().isEmpty()));
         pick(2);
@@ -149,7 +165,7 @@ class ViewTest {
     void exchangingIsTheButtonsAndTheChords() {
         open("golden");
         pick(0);
-        press(Landmarks.EXCHANGE);
+        press(Intent.Command.EXCHANGE.landmark());
         until("the smaller side", b -> b.value(0).equals("(1 - √5)/2"));
         shell.bus().publish(Intent.INTENTS, new Intent(Intent.Command.EXCHANGE));
         until("the larger side", b -> b.value(0).equals("(1 + √5)/2"));
@@ -197,7 +213,130 @@ class ViewTest {
             frames.step();
         }
         String last = Examples.ALL.get(Examples.ALL.size() - 1).key();
-        until("the last", b -> b.example().equals(last));
+        until("the last", b -> b.key().equals(last));
         frames.until("only its cards", rolling(() -> wiring.ui().canvas().places().keySet().stream().allMatch(n -> n.contains(last))));
+    }
+
+    /** Answers a question as pressing the button labelled {@link #answer} would, and remembers what was asked. */
+    private final class Answering implements Dialogs {
+
+        @Override
+        public void ask(Modal modal) {
+            asked.add(modal.title());
+            shell.bus().publish(Answer.TOPIC, (Answer) modal.buttons().stream().filter(b -> b.label().equals(answer))
+                    .findFirst().orElseThrow().message());
+        }
+
+        @Override
+        public void pick(dev.vexelray.framework.core.PickFile request,
+                         sibarum.atchung.Sender<dev.vexelray.framework.core.Picked> picked) {
+            throw new AssertionError("nothing here picks a file");
+        }
+    }
+
+    private final List<String> asked = new ArrayList<>();
+    private String answer = "Cancel";
+
+    private void press(Intent.Command c) {
+        press(c.landmark());
+    }
+
+    private Board said(String message) {
+        return until(message, b -> b.message().startsWith(message));
+    }
+
+    /** From nothing to the golden pair, by the buttons, and back to the start and forward again by the window's undo. */
+    @Test
+    void aGraphIsBuiltByTheButtonsAndUndoneByTheWindow() {
+        press(Intent.Command.NEW_GRAPH);
+        until("a graph of their own", b -> b.key().equals("mine-1"));
+        type("1");
+        said("Gave a the value 1");
+        press(Intent.Command.OPEN_PLUS);
+        said("Opened a by +");
+        type("-1");
+        Board golden = said("Gave d the value -1");
+        assertEquals("(1 + √5)/2", golden.value(1));
+        frames.until("four cards", rolling(() -> wiring.ui().canvas().places().size() == 4));
+        for (int left = 2; left >= 0; left--) {
+            int past = left;
+            press(Landmarks.UNDO);
+            until(left + " left to undo", b -> b.undo().past() == past);
+        }
+        assertEquals(1, newest().graph().places().size());
+        for (int i = 1; i <= 3; i++) {
+            int past = i;
+            press(Landmarks.REDO);
+            until(i + " done again", b -> b.undo().past() == past);
+        }
+        assertEquals(golden.sheet(), newest().sheet());
+        // Another graph has a past of its own, and this one's is not in the way of it.
+        open("closing");
+        assertFalse(shell.gui().history().canUndo());
+    }
+
+    /** What is new sets off from what it came from, and ends where it was put. */
+    @Test
+    void anOpenedPairGrowsOutOfItsPlace() {
+        press(Intent.Command.NEW_GRAPH);
+        until("a graph of their own", b -> b.key().equals("mine-1"));
+        frames.until("the card at rest", rolling(() -> near("place.mine-1-0", newest().graph().place(0).x(),
+                newest().graph().place(0).y())));
+        At from = wiring.ui().canvas().places().get("place.mine-1-0");
+        press(Intent.Command.OPEN_TIMES);
+        frames.until("the pair", rolling(() -> wiring.ui().canvas().places().containsKey("place.mine-1-1")));
+        At first = wiring.ui().canvas().places().get("place.mine-1-1");
+        At goal = newest().graph().places().stream().filter(p -> p.id() == 1).map(p -> new At(p.x(), p.y())).findFirst().orElseThrow();
+        assertTrue(Math.hypot(first.x() - from.x(), first.y() - from.y()) < Math.hypot(goal.x() - from.x(), goal.y() - from.y()) * .8,
+                first + " has not just left " + from + " for " + goal);
+        frames.until("it where it was put", rolling(() -> near("place.mine-1-1", goal.x(), goal.y())));
+    }
+
+    /** Joined, parted, renamed and removed, with everything on the canvas following. */
+    @Test
+    void aGraphIsChangedAndTheCanvasFollows() {
+        open("closing");
+        pick(0);
+        press(Intent.Command.JOIN_WITH);
+        until("waiting for the other", b -> b.joining().isPresent());
+        shell.bus().publish(Tapped.TOPIC, new Tapped("main.place.closing-3", Picked.place(3)));
+        said("product and a are one place now");
+        frames.until("three cards", rolling(() -> wiring.ui().canvas().places().size() == 3));
+        press(Intent.Command.PART);
+        said("Parted a into 2 places");
+        frames.until("four cards", rolling(() -> wiring.ui().canvas().places().size() == 4));
+        shell.bus().publish(TextField.SUBMITTED, new TextField.Submitted("main." + Landmarks.CALLED, "alpha"));
+        said("Called a alpha");
+        press(Intent.Command.REMOVE);
+        said("Removed alpha");
+        frames.until("three cards again", rolling(() -> wiring.ui().canvas().places().size() == 3));
+    }
+
+    /** Losing a graph is asked about: no keeps it, yes loses it, and its file with it. */
+    @Test
+    void removingAGraphIsAskedAndWhatIsLeftIsThereNextTime() {
+        press(Intent.Command.NEW_GRAPH);
+        until("one", b -> b.key().equals("mine-1"));
+        press(Intent.Command.NEW_GRAPH);
+        until("two", b -> b.key().equals("mine-2"));
+        shell.bus().publish(Intent.INTENTS, new Intent(Intent.Command.PICK_NOTHING));
+        until("nothing picked", b -> b.picked().equals(Picked.NOTHING));
+        press(Intent.Command.REMOVE);
+        frames.until("the question", rolling(() -> asked.size() == 1));
+        for (int i = 0; i < 5; i++) {
+            frames.step();
+        }
+        assertEquals(2, newest().own().size(), "they said no");
+        answer = "Remove";
+        press(Intent.Command.REMOVE);
+        until("one left", b -> b.own().size() == 1 && b.key().equals("foundation"));
+        assertEquals(List.of("Remove this graph?", "Remove this graph?"), asked);
+        open("mine-1");
+        Path graphs = home.resolve("graphs");
+        frames.until("the files to follow", rolling(() -> graphs.resolve("mine-1.graph.txt").toFile().exists()
+                && !graphs.resolve("mine-2.graph.txt").toFile().exists()));
+        dispose();
+        build("mine-1");
+        assertEquals("My graph", newest().name());
     }
 }
