@@ -413,8 +413,12 @@ public final class Explorer {
         }
         State m = mine(s);
         int id = s.picked().id();
-        return shown(changed(m, Build.part(m.graph(), id))
-                .saying("Parted " + label(s, id) + " into " + Build.uses(m.graph(), id) + " places."), out);
+        Graph g = Build.part(m.graph(), id);
+        Place from = m.graph().place(id);
+        // A joined place gives back the last it took in, which comes last in the graph.
+        String said = from.joined().isEmpty() ? " into " + Build.uses(m.graph(), id) + " places."
+                : " and " + g.places().get(g.places().size() - 1).label() + " again.";
+        return shown(changed(m, g).saying("Parted " + from.label() + said), out);
     }
 
     public static State rename(State s, Rename rename, Out out) {

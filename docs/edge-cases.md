@@ -83,7 +83,7 @@ Dividing by nothing and drifting for ever get one code. That is the first struct
 
 | | Do | Today | What to ask |
 | --- | --- | --- | --- |
-| 21 | join an open place with one given 3, then part them | **both are given 3** | the 3 should go back where it came from |
+| 21 | join an open place with one given 3, then part them | the 3 goes back where it came from | fixed: a joined place remembers what it took in |
 | 22 | `x + 1 = x`, then `y = x + 3`, then `y - 3` | open | is it the code of 4 again? |
 | 23 | `x + 1 = x` and `x + 2 = x`, one `x` | open | two codes at one place. Adding them as fractions, `1/0 + 2/0`, gives `0/0`, and both are lost |
 | 24 | a drift by 1, times 5, divided by 5 | not run | as fractions not divided out it comes back as a drift by 5 |
@@ -108,5 +108,6 @@ is. Which part of the size means something is open.
 
 - **19, 20**: when neither way round fits, the pair is still reported as a free choice. Once `Reveal` has drawn what is
   missing, that is true.
-- **21**: parting copies a given value to every place it makes, so a graph that held can stop holding.
+- **21**: parting copied a given value to every place it made. Fixed: joined and parted is the same graph again. A place that is shared and was
+  never joined still comes apart with its value at each use, since that value was said of all of them.
 - **25**: a pair was only opened when one distinction had both closings. Fixed: its loop is followed.

@@ -80,6 +80,32 @@ click do.clear-loose
 await status.message Cleared 3 loose places
 settle
 
+# Joined, two are one with what either was given; parted, it goes back to the one it came from.
+click do.new-graph
+await graph.name My graph 2
+settle
+click do.add-place
+await status.message Added b
+settle
+type 3
+key ENTER
+await status.message Gave b the value 3
+click place.mine-4-0
+await picked a
+click do.join-with
+click place.mine-4-1
+await status.message b and a are one place now
+await status.summary 1 given
+settle
+shot target/joined.png
+click do.part
+await status.message Parted a and b again
+settle
+await place.mine-4-1 3
+shot target/parted.png
+click place.mine-4-0
+await picked.standing open
+
 # Losing one is asked about.
 click example.mine-2
 await graph.name Closing a pair 2

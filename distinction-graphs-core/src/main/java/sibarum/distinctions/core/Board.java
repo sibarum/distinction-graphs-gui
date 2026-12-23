@@ -88,9 +88,10 @@ public record Board(Sheet sheet, Solution solution, Picked picked, String messag
         return !Build.withoutLoose(graph(), solution.found().keySet()).equals(graph());
     }
 
-    /** Whether the picked place is one that several distinctions, or one twice, have in common. */
+    /** Whether the picked place was joined, or is one that several distinctions, or one twice, have in common. */
     public boolean parts() {
-        return picked.isPlace() && Build.uses(graph(), picked.id()) > 1;
+        return picked.isPlace()
+                && (Build.uses(graph(), picked.id()) > 1 || !graph().place(picked.id()).joined().isEmpty());
     }
 
     /** How a place stands: where its value comes from, and whether it is settled. */

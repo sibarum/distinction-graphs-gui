@@ -19,6 +19,9 @@ side, so the other side), *open* (both closings, so the pair, but not which side
 
 ## Milestones
 
+**Next is the redesign**, in which values erase and residues remember: [redesign.md](redesign.md) has its milestones, R0 to R6. Milestones 4
+and 5 below are done as part of it (R5 and R6).
+
 **1. See one.** *Done.* Examples, exact solving with reasons, the canvas, giving and letting go, exchanging sides,
 picking to see what a value rests on, dragging, laying out.
 

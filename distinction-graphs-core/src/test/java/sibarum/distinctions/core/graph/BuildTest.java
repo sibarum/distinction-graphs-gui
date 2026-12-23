@@ -3,8 +3,12 @@ package sibarum.distinctions.core.graph;
 import org.junit.jupiter.api.Test;
 import sibarum.distinctions.core.graph.Build.Built;
 
+import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.Random;
 import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -69,9 +73,123 @@ class BuildTest {
         assertTrue(Build.apart(g, a.id(), a.id()).isPresent());
     }
 
-    /** Parted, every use is a place of its own with what was given; nothing names a place twice any more. */
+    /** Edge case 21: what one of the two was given goes back to that one, and to no other. */
     @Test
-    void partingIsJoiningUndone() {
+    void whatWasGivenGoesBackWhereItCameFrom() {
+        for (boolean first : List.of(true, false)) {
+            Built a = Build.place(NONE);
+            Built b = Build.place(a.graph());
+            Graph g = give(b.graph(), first ? a.id() : b.id(), "3");
+            Graph joined = Build.join(g, a.id(), b.id()).graph();
+            assertEquals(Value.parse("3"), joined.place(a.id()).given());
+            assertEquals(g, Build.part(joined, a.id()));
+            // Said of the one place there was, so it stays there.
+            Graph since = Build.part(give(joined, a.id(), "4"), a.id());
+            assertEquals(Value.parse("4"), since.place(a.id()).given());
+            assertEquals(Optional.empty(), since.place(b.id()).given());
+            Graph gone = Build.part(joined.with(a.id(), p -> p.giving(Optional.empty())), a.id());
+            assertTrue(gone.places().stream().allMatch(p -> p.given().isEmpty()));
+        }
+    }
+
+    /** Joined and parted is the graph there was, down to where each card is when they were put there by hand, whatever was joined before. */
+    @Test
+    void joinedAndPartedIsTheSameGraph() {
+        int tried = 0;
+        for (int seed = 0; seed < 40; seed++) {
+            Graph g = held(random(new Random(seed), 8));
+            for (Place a : g.places()) {
+                for (Place b : g.places()) {
+                    if (Build.apart(g, a.id(), b.id()).isEmpty()) {
+                        Graph back = Build.part(Build.join(g, a.id(), b.id()).graph(), a.id());
+                        assertEquals(places(g), places(back), "seed " + seed + ", " + a.label() + " and " + b.label());
+                        assertEquals(g.distinctions(), back.distinctions());
+                        tried++;
+                    }
+                }
+            }
+        }
+        assertTrue(tried > 1000, tried + " tried");
+    }
+
+    /** The last to be joined is the first to be parted, down to the first graph, whatever was joined with what. */
+    @Test
+    void everyJoinIsPartedInTurn() {
+        for (int seed = 0; seed < 40; seed++) {
+            Random r = new Random(seed);
+            List<Graph> before = new ArrayList<>();
+            List<Integer> stayed = new ArrayList<>();
+            Graph g = held(random(r, 6));
+            for (int i = 0; i < 5; i++) {
+                int a = g.places().get(r.nextInt(g.places().size())).id();
+                int b = g.places().get(r.nextInt(g.places().size())).id();
+                if (Build.apart(g, a, b).isEmpty()) {
+                    before.add(g);
+                    stayed.add(a);
+                    g = Build.join(g, a, b).graph();
+                }
+            }
+            for (int i = before.size() - 1; i >= 0; i--) {
+                g = Build.part(g, stayed.get(i));
+                assertEquals(places(before.get(i)), places(g), "seed " + seed);
+                assertEquals(before.get(i).distinctions(), g.distinctions());
+            }
+        }
+    }
+
+    /** A distinction removed since does not come back, nor does a new one with its number go where the old one did. */
+    @Test
+    void partingKeepsWhatWasDoneSince() {
+        Built a = Build.place(NONE);
+        Built b = Build.place(a.graph());
+        Built d = Build.close(b.graph(), b.id(), b.id());
+        Graph joined = Build.withoutDistinction(Build.join(d.graph(), a.id(), b.id()).graph(), d.id());
+        Built later = Build.close(joined, a.id(), a.id());
+        assertEquals(d.id(), later.id());
+        Graph parted = Build.part(later.graph(), a.id());
+        assertEquals(a.id(), parted.distinction(later.id()).a());
+        assertEquals(0, Build.uses(parted, b.id()));
+        // One added since stays too, and what took the number and the letter meanwhile keeps them.
+        Graph loose = Build.join(b.graph(), a.id(), b.id()).graph();
+        Built other = Build.place(loose);
+        assertEquals(b.id(), other.id());
+        Graph three = Build.part(other.graph(), a.id());
+        assertEquals(3, three.places().stream().map(Place::label).distinct().count());
+        assertEquals(3, three.places().size());
+    }
+
+    /** The places of a graph, in no order. */
+    private static Map<Integer, Place> places(Graph g) {
+        Map<Integer, Place> out = new HashMap<>();
+        g.places().forEach(p -> out.put(p.id(), p));
+        return out;
+    }
+
+    /** All of it placed by hand, so that nothing is laid out afresh, which is most of the time a join takes. */
+    private static Graph held(Graph g) {
+        return new Graph(g.places().stream().map(p -> p.placed(true)).toList(), g.distinctions());
+    }
+
+    /** A graph made by {@code steps} changes, some of them joins. */
+    static Graph random(Random r, int steps) {
+        Graph g = Build.place(NONE).graph();
+        for (int i = 0; i < steps; i++) {
+            int a = g.places().get(r.nextInt(g.places().size())).id();
+            int b = g.places().get(r.nextInt(g.places().size())).id();
+            g = switch (r.nextInt(5)) {
+                case 0 -> Build.place(g).graph();
+                case 1 -> Build.close(g, a, b).graph();
+                case 2 -> Build.open(g, a, r.nextBoolean() ? Op.PLUS : Op.TIMES).graph();
+                case 3 -> give(g, a, String.valueOf(r.nextInt(3)));
+                default -> Build.apart(g, a, b).isEmpty() ? Build.join(g, a, b).graph() : g;
+            };
+        }
+        return g;
+    }
+
+    /** Shared and never joined, every use is a place of its own with what was given; nothing names a place twice any more. */
+    @Test
+    void partingASharedPlaceGivesEveryUseItsOwn() {
         Built one = Build.place(NONE);
         Built twice = Build.close(give(one.graph(), one.id(), "3"), one.id(), one.id());
         Built more = Build.close(twice.graph(), one.id(), one.id());

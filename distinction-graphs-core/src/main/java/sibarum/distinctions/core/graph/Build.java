@@ -1,5 +1,8 @@
 package sibarum.distinctions.core.graph;
 
+import sibarum.distinctions.core.graph.Joined.Role;
+import sibarum.distinctions.core.graph.Joined.Use;
+
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
@@ -62,23 +65,54 @@ public final class Build {
                 : Optional.empty();
     }
 
-    /** {@code b} made the place {@code a} is, with whatever either was given. */
+    /** {@code b} made the place {@code a} is, with whatever either was given. {@code a} remembers {@code b}, for {@link #part}. */
     public static Built join(Graph g, int a, int b) {
-        Optional<Value> given = g.place(a).given().or(() -> g.place(b).given());
+        Joined joined = new Joined(g.place(b), g.place(a).given(), Graph.uses(g.distinctions(), b));
+        List<Joined> all = new ArrayList<>(g.place(a).joined());
+        all.add(joined);
         List<Distinction> ds = g.distinctions().stream().map(d -> new Distinction(d.id(), d.a() == b ? a : d.a(),
                 d.b() == b ? a : d.b(), swap(d.sum(), b, a), swap(d.product(), b, a))).toList();
         return new Built(Clear.clear(new Graph(g.places().stream().filter(p -> p.id() != b)
-                .map(p -> p.id() == a ? p.giving(given) : p).toList(), ds)), a);
+                .map(p -> p.id() == a ? p.giving(joined.after()).taking(all) : p).toList(), ds)), a);
     }
 
     /** How many times distinctions name {@code place}. */
     public static int uses(Graph g, int place) {
-        return g.distinctions().stream().mapToInt(d -> (d.a() == place ? 1 : 0) + (d.b() == place ? 1 : 0)
-                + (d.sum().orElse(-1) == place ? 1 : 0) + (d.product().orElse(-1) == place ? 1 : 0)).sum();
+        return Graph.uses(g.distinctions(), place).size();
     }
 
-    /** {@code place} parted: the first distinction to name it keeps it, and every other use has a place of its own. */
+    /**
+     * {@code place} parted. One that was joined gives back the last place it took in, as that was. One that was not is
+     * shared: the first distinction to name it keeps it, and every other use has a place of its own.
+     */
     public static Graph part(Graph g, int place) {
+        List<Joined> joined = g.place(place).joined();
+        return joined.isEmpty() ? split(g, place) : unjoin(g, g.place(place), joined.get(joined.size() - 1));
+    }
+
+    /**
+     * {@code from} without {@code j}, which has a place again. Each is given what it was before. A value given since, or let
+     * go, was said of the one place there is now, so it stays there and the other is open.
+     */
+    private static Graph unjoin(Graph g, Place from, Joined j) {
+        boolean same = from.given().equals(j.after());
+        int id = g.places().stream().anyMatch(p -> p.id() == j.was().id()) ? free(g) : j.was().id();
+        boolean taken = j.was().label().matches(LETTER) && g.places().stream().anyMatch(p -> p.label().equals(j.was().label()));
+        Place back = new Place(id, taken ? letter(g) : j.was().label(), same ? j.was().given() : Optional.empty(),
+                j.was().x(), j.was().y(), j.was().placed(), j.was().joined());
+        List<Place> places = new ArrayList<>(g.places());
+        places.replaceAll(p -> p == from ? p.giving(same ? j.before() : p.given())
+                .taking(p.joined().subList(0, p.joined().size() - 1)) : p);
+        places.add(back);
+        List<Distinction> ds = g.distinctions().stream().map(d -> new Distinction(d.id(),
+                j.uses().contains(new Use(d.id(), Role.A)) ? id : d.a(),
+                j.uses().contains(new Use(d.id(), Role.B)) ? id : d.b(),
+                j.uses().contains(new Use(d.id(), Role.PLUS)) ? OptionalInt.of(id) : d.sum(),
+                j.uses().contains(new Use(d.id(), Role.TIMES)) ? OptionalInt.of(id) : d.product())).toList();
+        return Clear.clear(new Graph(places, ds));
+    }
+
+    private static Graph split(Graph g, int place) {
         Parting p = new Parting(g, g.place(place));
         List<Distinction> ds = new ArrayList<>();
         for (Distinction d : g.distinctions()) {
@@ -171,9 +205,12 @@ public final class Build {
         return place.isPresent() && place.getAsInt() == gone ? OptionalInt.empty() : place;
     }
 
-    private static Built fresh(Graph g, float x, float y) {
-        int id = g.places().stream().mapToInt(Place::id).max().orElse(-1) + 1;
+    private static int free(Graph g) {
+        return g.places().stream().mapToInt(Place::id).max().orElse(-1) + 1;
+    }
 
+    private static Built fresh(Graph g, float x, float y) {
+        int id = free(g);
         List<Place> places = new ArrayList<>(g.places());
         places.add(new Place(id, letter(g), Optional.empty(), x, y));
         return new Built(new Graph(places, g.distinctions()), id);

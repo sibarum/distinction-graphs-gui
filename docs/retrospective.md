@@ -31,6 +31,22 @@ reasons and the full method.
 
 ## Milestones
 
+## Redesign R0 and R1, *the rules* and *editing loses nothing* · 2026-12-23
+
+No findings: nothing here met the framework but messages it already had.
+
+### My own mistakes
+
+- **Planned a rule that forgets.** "What cancels in the value is remembered" lets the memory itself cancel to nothing one level up. Proving it before
+  drawing it found that, and the rule now holds at every level.
+- **A test that laid out what it did not test.** Joining and parting every pair took four minutes, nearly all of it moving cards. With every
+  card placed by hand it takes four seconds, and checks where they stand as well.
+
+### What to keep exactly as it is
+
+- **`Graph`'s constructor is where a joined place forgets what was removed.** Every change goes through it, so none can leave a
+  memory of a distinction that is gone, or give it to a new one with the same number.
+
 ## Milestone 3, *Use one* · 2026-12-23
 
 5 findings (FN-11 to FN-15), three of them written down only now (FN-13 to FN-15). One is architectural (FN-11). FN-1 was

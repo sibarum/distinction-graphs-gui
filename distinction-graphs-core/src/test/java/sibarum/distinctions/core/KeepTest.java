@@ -7,6 +7,8 @@ import sibarum.distinctions.core.KeepMessages.Keep;
 import sibarum.distinctions.core.KeepMessages.Kept;
 import sibarum.distinctions.core.KeepMessages.Recall;
 import sibarum.distinctions.core.KeepMessages.Recalled;
+import sibarum.distinctions.core.graph.Build;
+import sibarum.distinctions.core.graph.Graph;
 import sibarum.distinctions.core.graph.Value;
 
 import java.io.IOException;
@@ -52,6 +54,28 @@ class KeepTest {
         assertTrue(GraphFile.write(s).contains("placed given 1 label sum"));
         assertEquals(s, GraphFile.read("mine-1", GraphFile.write(s)));
         assertFalse(GraphFile.read("mine-1", "distinction-graph 1\nplace 0 at 0.5 0.5 given 1 label placed").graph().place(0).placed());
+    }
+
+    /** What a joined place remembers is kept, however deep, so parting works in the next run too. */
+    @Test
+    void whatWasJoinedIsReadBackSo() {
+        Graph g = Examples.of("golden").sheet().graph();
+        Graph four = Build.place(Build.place(g).graph()).graph();
+        int x = four.places().get(four.places().size() - 2).id();
+        int y = four.places().get(four.places().size() - 1).id();
+        Graph two = Build.join(Build.join(four, y, 1).graph(), x, y).graph();
+        Graph all = Build.join(two, 2, x).graph();
+        Sheet s = Examples.of("golden").sheet().keyed("mine-1").withGraph(all);
+        String text = GraphFile.write(s);
+        assertTrue(text.startsWith("distinction-graph 2\n") && text.contains("\njoined 2 before 1 uses ") && text.contains("\nwithin 2 "), text);
+        assertEquals(s, GraphFile.read("mine-1", text));
+        assertEquals(two.distinctions(), Build.part(GraphFile.read("mine-1", text).graph(), 2).distinctions());
+        assertTrue(GraphFile.write(s.withGraph(g)).startsWith("distinction-graph 1\n"), "one with nothing joined is as it was");
+        for (String line : List.of("joined 0", "joined 0 uses", "joined 5 uses was 7 at 0 0 label b", "within 1 uses was 7 at 0 0 label b",
+                "joined 0 uses 3? was 7 at 0 0 label b", "joined 0 before x uses was 7 at 0 0 label b")) {
+            assertThrows(IllegalArgumentException.class,
+                    () -> GraphFile.read("mine-1", "distinction-graph 2\nplace 0 at 0 0 label a\n" + line), line);
+        }
     }
 
     /** Anything a person may type is the same value when it is read back, however it was typed. */

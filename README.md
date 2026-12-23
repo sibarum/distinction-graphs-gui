@@ -110,7 +110,8 @@ And to build one:
   the other closing. Once each way: again changes nothing, says what it is open into, and lights that pair.
 - **Close with…**, then pick another place: the two are the sides of a new distinction. The same place again makes the
   sides equal.
-- **Join with…**, then pick another place: the two are one. **Part** takes a shared place apart again, one for each use.
+- **Join with…**, then pick another place: the two are one. **Part** gives the other one back as it was, the last
+  joined first, with what each had been given. A place that is shared and was never joined comes apart into one for each use.
 - **Remove** takes away the picked place or distinction, or, with nothing picked, the graph, which it asks about first.
 - **Clear loose ends** takes away, in one step, every pair in which nothing has a value or a name you gave it, and every
   such place on its own. A single letter, as in `a` or `b2`, counts as no name.

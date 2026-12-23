@@ -396,7 +396,7 @@ class ViewTest {
         said("product and a are one place now");
         frames.until("three cards", () -> wiring.ui().canvas().places().size() == 3);
         press(Intent.Command.PART);
-        said("Parted a into 2 places");
+        said("Parted a and product again");
         frames.until("four cards", () -> wiring.ui().canvas().places().size() == 4);
         shell.bus().publish(TextField.SUBMITTED, new TextField.Submitted("main." + Landmarks.CALLED, "alpha"));
         said("Called a alpha");

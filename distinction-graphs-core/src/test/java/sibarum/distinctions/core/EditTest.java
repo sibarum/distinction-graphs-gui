@@ -255,6 +255,8 @@ class EditTest {
         assertTrue(b.parts());
         b = tell(PART, new Part());
         assertEquals(4, b.graph().places().size());
+        assertEquals("Parted a and product again.", b.message());
+        assertEquals(Examples.of("closing").sheet().graph().distinctions(), b.graph().distinctions());
         assertFalse(b.parts());
         assertTrue(tell(PART, new Part()).alert());
     }
