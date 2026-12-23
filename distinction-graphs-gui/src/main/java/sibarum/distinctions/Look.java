@@ -116,18 +116,29 @@ final class Look {
      */
     static final Role EMPHASIS = p -> p.equals(LIGHT_PALETTE) ? LIGHT_EMPHASIS : DARK_EMPHASIS;
 
-    /** A card the person gave a value: the page, a fifth of the way to the accent. Filled, where a computed one is not. */
-    static final Role GIVEN_FILL = p -> Color.lerp(Role.PAGE.of(p), Role.ACCENT.of(p), .2f);
+    /**
+     * A card the person gave a value: filled as a primary button is, since it is the person's word and theirs to change.
+     * It is the brightest thing on the canvas, and everything the graph worked out from it is quieter ({@code LookTest}).
+     */
+    static final Role GIVEN_FILL = Role.ACTION;
+
+    /** The value on a given card, and the smaller words beside it. */
+    static final Role ON_GIVEN = Role.ON_ACTION;
+    static final Role ON_GIVEN_DIM = p -> Color.lerp(Role.ACTION.of(p), Role.ON_ACTION.of(p), .9f);
+
+    /** The edge of a card nobody gave: enough of its colour to tell which it is, and no more. */
+    static final Role COMPUTED_EDGE = p -> Color.lerp(Role.PAGE.of(p), Role.SUCCESS.of(p), .42f);
+    static final Role EITHER_EDGE = p -> Color.lerp(Role.PAGE.of(p), p.equals(LIGHT_PALETTE) ? LIGHT_EMPHASIS : DARK_EMPHASIS, .36f);
 
     // ---------------------------------------------------------------- the tube a computed value is on
 
-    /** What is written on a tube, green: a P1 phosphor on the dark page, and a pen's ink on the light one. */
-    static final Role PHOSPHOR = p -> p.equals(LIGHT_PALETTE) ? Oklab.polar(0.4300, 0.1100, 150.00).toColor()
-            : Oklab.polar(0.8600, 0.2000, 148.00).toColor();
+    /** What is written on a tube, green: a P1 phosphor turned down low on the dark page, a pen's ink on the light one. */
+    static final Role PHOSPHOR = p -> p.equals(LIGHT_PALETTE) ? Oklab.polar(0.4800, 0.0850, 150.00).toColor()
+            : Oklab.polar(0.7200, 0.1150, 148.00).toColor();
 
     /** The same for a value that is one of two: amber. */
-    static final Role AMBER = p -> p.equals(LIGHT_PALETTE) ? Oklab.polar(0.4900, 0.1100, 70.00).toColor()
-            : Oklab.polar(0.8300, 0.1550, 78.00).toColor();
+    static final Role AMBER = p -> p.equals(LIGHT_PALETTE) ? Oklab.polar(0.5100, 0.0900, 70.00).toColor()
+            : Oklab.polar(0.7300, 0.1050, 78.00).toColor();
 
     /** Where the beam is: nearly white, and on paper the pen's own ink. */
     static final Role BEAM = p -> p.equals(LIGHT_PALETTE) ? Role.INK.of(p) : Oklab.polar(0.9700, 0.0500, 140.00).toColor();
@@ -143,7 +154,7 @@ final class Look {
 
     /** The light {@code tone} throws round itself. Ink on paper throws none. */
     static Paint halo(Paint tone, float part) {
-        return theme -> Color.withAlpha(tone.in(theme), theme.palette().equals(LIGHT_PALETTE) ? 0 : .13f * part);
+        return theme -> Color.withAlpha(tone.in(theme), theme.palette().equals(LIGHT_PALETTE) ? 0 : .08f * part);
     }
 
     private Look() {

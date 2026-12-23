@@ -269,7 +269,7 @@ final class Canvas {
             j.node.text(clash ? "!" : choice ? "⇄" : b.solution().beyond().contains(d.id()) ? "?" : "")
                     .textColor(clash ? Role.DANGER : Look.EMPHASIS)
                     .background(here ? Role.SELECTION : Role.RAISED)
-                    .border(Length.dp(2), clash ? Role.DANGER : here ? Role.INK : choice ? Look.EMPHASIS : Role.EDGE);
+                    .border(Length.dp(2), clash ? Role.DANGER : here ? Role.INK : tone(choice ? Standing.EITHER : Standing.OPEN));
         }
         Map<String, Integer> pairs = new HashMap<>();
         List<Wire> all = b.wires();
@@ -514,18 +514,20 @@ final class Canvas {
         Standing s = b.standing(p.id());
         boolean clash = b.clashes(p.id());
         boolean here = b.picked().equals(Picked.place(p.id()));
-        Role tone = clash ? Role.DANGER : tone(s);
+        boolean given = s == Standing.GIVEN;
         // What the person said is printed; what the graph says is written on a tube, which is dark while it says nothing.
         String text = s == Standing.OPEN ? "" : b.value(p.id());
-        boolean tube = s != Standing.GIVEN && Tube.fits(text, CARD_W - 2 * CARD_PAD);
-        c.value.text(tube ? "" : text).textColor(Role.INK);
+        boolean tube = !given && Tube.fits(text, CARD_W - 2 * CARD_PAD);
+        c.value.text(tube ? "" : text).textColor(given ? Look.ON_GIVEN : Role.INK);
         c.tube.say(tube ? text : "", s == Standing.EITHER ? Look.AMBER : Look.PHOSPHOR,
                 s == Standing.OPEN ? 0 : b.solution().found().get(p.id()).round());
-        c.label.text(p.label());
-        c.kind.text(clash ? "does not hold" : s.word()).textColor(clash ? Role.DANGER : s == Standing.OPEN ? Role.DIM : tone);
-        // Given is a raised, filled card and the rest are glass: told apart without the colour, and by the word as well.
+        Role words = given ? Look.ON_GIVEN_DIM : Role.DIM;
+        c.label.text(p.label()).textColor(words);
+        // On the filled card the red edge says it; red words there could not be read.
+        c.kind.text(clash ? "does not hold" : s.word()).textColor(clash && !given ? Role.DANGER : words);
+        // Given is a raised, filled card, lit as what the person can press is, and the rest are glass that sits back.
         c.node.background(fill(s))
-                .border(Length.dp(here ? 3 : 1.5f), here && tone == Role.EDGE ? Role.DIM : tone);
+                .border(Length.dp(here ? 3.5f : clash ? 2.5f : 1.5f), clash ? Role.DANGER : here ? Role.INK : tone(s));
         c.node.name(p.label() + ", " + (clash ? "does not hold, " : "") + s.word() + ", " + b.value(p.id()));
     }
 
@@ -533,11 +535,21 @@ final class Canvas {
         return s == Standing.GIVEN ? Look.GIVEN_FILL : Look.GLASS;
     }
 
+    /** What a value is written in on a card that stands so: nothing, on an open one. */
+    static Role ink(Standing s) {
+        return switch (s) {
+            case GIVEN -> Look.ON_GIVEN;
+            case COMPUTED -> Look.PHOSPHOR;
+            case EITHER -> Look.AMBER;
+            case OPEN -> Role.NONE;
+        };
+    }
+
     static Role tone(Standing s) {
         return switch (s) {
             case GIVEN -> Role.ACCENT;
-            case COMPUTED -> Role.SUCCESS;
-            case EITHER -> Look.EMPHASIS;
+            case COMPUTED -> Look.COMPUTED_EDGE;
+            case EITHER -> Look.EITHER_EDGE;
             case OPEN -> Role.EDGE;
         };
     }

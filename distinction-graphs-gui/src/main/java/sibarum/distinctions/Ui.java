@@ -6,6 +6,7 @@ import dev.vexelray.gui.core.Node;
 import dev.vexelray.gui.core.NodeEvent;
 import dev.vexelray.gui.core.layout.LayoutEnums.AlignItems;
 import dev.vexelray.gui.core.layout.LayoutEnums.Direction;
+import dev.vexelray.gui.core.layout.LayoutEnums.Justify;
 import dev.vexelray.gui.core.layout.Length;
 import dev.vexelray.gui.core.style.Role;
 import dev.vexelray.gui.core.text.Ellipsis;
@@ -105,9 +106,11 @@ final class Ui {
         Node key = gui.column().width(Length.FILL).gap(Length.rem(.3f)).alignItems(AlignItems.STRETCH);
         for (Standing s : Standing.values()) {
             key.append(gui.row().gap(Length.rem(.55f)).alignItems(AlignItems.CENTER).children(
-                    gui.box().size(Length.rem(1.3f), Length.rem(.85f)).corner(Length.rem(.2f))
+                    gui.row().size(Length.rem(1.3f), Length.rem(.85f)).corner(Length.rem(.2f))
+                            .justify(Justify.CENTER).alignItems(AlignItems.CENTER).scroll(false, false)
                             .background(Canvas.fill(s))
-                            .border(Length.dp(1.5f), Canvas.tone(s)),
+                            .border(Length.dp(1.5f), Canvas.tone(s))
+                            .children(gui.box().size(Length.rem(.4f), Length.rem(.14f)).background(Canvas.ink(s))),
                     note(s.word())));
         }
         key.append(note("An arrow is the way a value went; a plain wire only had to agree. ⇄ may be exchanged.")

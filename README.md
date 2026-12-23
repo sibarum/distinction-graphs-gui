@@ -4,7 +4,7 @@ Explore distinction graphs: what connects to what, and which values are given an
 
 A distinction is a pair of sides that closes two ways, by + and by ×. It has no inputs and no outputs: give any places
 that settle it and it says the rest. Graphs of them, with places shared, are the subject of `cott-lean`'s
-`Distinctions`, and this application draws them. A raised, printed card is a value you gave; one written in green on dark glass is
+`Distinctions`, and this application draws them. A bright, filled card is a value you gave, and it is what stands out; one written in dim green on dark glass is
 computed, amber is computed but depends on which side of an opened pair is which, and dark glass with nothing on it is open; an arrow is the way each value went. Pick anything to see
 only what it rests on, and how it was reached. Every value is exact.
 
