@@ -31,10 +31,18 @@ final class Landmarks {
 
     /** A command's button: {@code do.exchange}, {@code do.open-plus} ({@link Intent.Command#landmark}). */
     static final String DO = "do.";
+    /** What a graph just begun offers on its canvas: the same as the commands of those names, and the value field. */
+    static final String FIRST = "first.";
+    static final String FIRST_VALUE = "begin.value";
     static final String HISTORY = "history.";
     /** Back and forth, through the window's history. */
     static final String UNDO = "history.undo";
     static final String REDO = "history.redo";
+
+    /** What folds and opens each side panel. */
+    static final String FOLD = "fold.";
+    static final String FOLD_LEFT = FOLD + "left";
+    static final String FOLD_RIGHT = FOLD + "right";
 
     static final String STEPS = "picked.steps";
 

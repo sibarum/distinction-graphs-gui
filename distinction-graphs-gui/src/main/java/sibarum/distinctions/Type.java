@@ -26,20 +26,27 @@ final class Type {
 
     // ------------------------------------------------------------------ type
 
+    /**
+     * What the framework's own widgets go by, in both looks: a button's words are .8 of the body. A little over the
+     * framework's, as ours are, so that nobody has to zoom in to read this on a laptop.
+     */
+    static final dev.vexelray.gui.core.style.Type WIDGETS = dev.vexelray.gui.core.style.Type.STANDARD
+            .withBody(Length.rem(1.1f)).withSmall(Length.rem(0.875f));
+
     /** A place's value, on its card and in the field that gives it. */
-    static final Length VALUE = Length.rem(1.15f);
+    static final Length VALUE = Length.rem(1.3f);
 
     /** What the graph, or the pick, is called. */
-    static final Length TITLE = Length.rem(1.25f);
+    static final Length TITLE = Length.rem(1.4f);
 
     /** A sentence. */
-    static final Length BODY = Length.rem(0.875f);
+    static final Length BODY = Length.rem(1f);
 
     /** A card's label. */
-    static final Length TINY = Length.rem(0.6875f);
+    static final Length TINY = Length.rem(0.8125f);
 
     /** A heading, a note. */
-    static final Length SMALL = Length.rem(0.75f);
+    static final Length SMALL = Length.rem(0.875f);
 
     private Type() {
     }

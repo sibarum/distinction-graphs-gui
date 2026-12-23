@@ -43,9 +43,7 @@ class LookTest {
     @ParameterizedTest
     @MethodSource("looks")
     void everyTextColourOfOurOwnReadsAgainstThePage(Theme look) {
-        assertReads(look, Look.EMPHASIS, 4.5, "what is computed but not settled");
-        assertReads(look, Role.ACCENT, 4.5, "the accent, as the word on a given card");
-        assertReads(look, Role.SUCCESS, 3.0, "success, as the word on a computed card");
+        assertReads(look, Look.EMPHASIS, 4.5, "the exchange sign on a joint");
         assertReads(look, Role.FAINT, 3.0, "faint text, an open place's question mark");
     }
 
@@ -88,9 +86,37 @@ class LookTest {
                 "emphasis has an answer in each look");
     }
 
+    /** What is written on a tube is a value, so it reads as primary text does, or nearly, on the glass it is on. */
+    @ParameterizedTest
+    @MethodSource("looks")
+    void whatIsOnATubeReadsAgainstTheGlass(Theme look) {
+        for (Role ink : new Role[] {Look.PHOSPHOR, Look.AMBER}) {
+            assertTrue(contrast(look.color(ink), look.color(Look.GLASS)) >= 4.5, "on the glass");
+        }
+        assertReads(look, Role.DIM, Look.GLASS, 4.5, "a card's label");
+    }
+
+    /** What the person gave is what stands out; what follows from it can be made out, and is quieter. */
+    @ParameterizedTest
+    @MethodSource("looks")
+    void aGivenCardStandsOutFromWhatIsComputed(Theme look) {
+        assertReads(look, Look.ON_GIVEN, Look.GIVEN_FILL, 4.5, "a given value");
+        assertReads(look, Look.ON_GIVEN_DIM, Look.GIVEN_FILL, 4.5, "the words on a given card");
+        double given = contrast(look.color(Look.GIVEN_FILL), look.color(Role.PAGE));
+        for (Role edge : new Role[] {Look.COMPUTED_EDGE, Look.EITHER_EDGE}) {
+            assertReads(look, edge, Look.GLASS, 1.5, "the edge of a computed card");
+            assertTrue(contrast(look.color(edge), look.color(Role.PAGE)) < given,
+                    "a computed card's edge is quieter than a given card");
+        }
+    }
+
     private static void assertReads(Theme look, Role role, double least, String what) {
-        double ratio = contrast(look.color(role), look.color(Role.PAGE));
-        assertTrue(ratio >= least, what + " is " + String.format("%.2f", ratio) + ":1 against the page in the "
+        assertReads(look, role, Role.PAGE, least, what);
+    }
+
+    private static void assertReads(Theme look, Role role, Role on, double least, String what) {
+        double ratio = contrast(look.color(role), look.color(on));
+        assertTrue(ratio >= least, what + " is " + String.format("%.2f", ratio) + ":1 against what it is on in the "
                 + (look == Look.DARK ? "dark" : "light") + " look; it needs " + least + ":1");
     }
 

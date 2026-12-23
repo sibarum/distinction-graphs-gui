@@ -50,7 +50,8 @@ final class Recipes {
     @Provides
     Appearance look() {
         return Appearance.of(Look.DARK, Length.rem(DistinctionGraphs.MIN_W_EM), Length.rem(DistinctionGraphs.MIN_H_EM))
-                .themes(Look.LIGHT, Look.DARK);
+                .themes(Look.LIGHT, Look.DARK)
+                .zoom(DistinctionGraphs.ZOOM_MIN, DistinctionGraphs.ZOOM_MAX, DistinctionGraphs.ZOOM_STEP);
     }
 
     /**

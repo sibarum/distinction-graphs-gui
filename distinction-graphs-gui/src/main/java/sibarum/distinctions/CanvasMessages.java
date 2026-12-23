@@ -47,6 +47,17 @@ final class CanvasMessages {
         }
     }
 
+    /** The pointer came over it, or left it. */
+    record Hovered(String on, Picked what, boolean over) implements Addressed {
+
+        static final Topic<Hovered> TOPIC = Addressed.edge(Hovered.class);
+
+        @Override
+        public Object address() {
+            return on;
+        }
+    }
+
     private CanvasMessages() {
     }
 }

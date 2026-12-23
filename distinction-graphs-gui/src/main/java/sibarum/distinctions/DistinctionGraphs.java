@@ -54,15 +54,26 @@ public final class DistinctionGraphs {
     static final String ICON = "/distinction-graphs.ico";
 
     /**
-     * The smallest this UI is still coherent at, in root ems — a floor, not the design size: both panels, and a
-     * canvas four cards wide between them.
+     * The smallest this UI is still coherent at, in root ems — a floor, not the design size: one panel open, the other
+     * folded, and a canvas two cards wide between them.
      *
      * <p>Named here rather than written at each use because it is read from two places that have to agree:
      * {@link Recipes#look} declares it to the framework, and a screenshot at exactly the minimum
-     * ({@code ottermate --size 64emx34em shot}) is the picture that shows a panel outgrowing it.
+     * ({@code ottermate --size 53emx30em shot}) is the picture that shows a panel outgrowing it.
      */
-    static final float MIN_W_EM = 64;
-    static final float MIN_H_EM = 34;
+    static final float MIN_W_EM = 53;
+    static final float MIN_H_EM = 30;
+
+    /** The narrowest the window can be and have both panels open: they, and a canvas three cards wide. */
+    static final float BOTH_W_EM = 66;
+
+    /**
+     * Zoom: one step out and two in. In is for type that is small on a laptop, and past two steps this UI no longer fits
+     * the screen it is being read on.
+     */
+    static final float ZOOM_STEP = 1.25f;
+    static final float ZOOM_MIN = 1 / ZOOM_STEP;
+    static final float ZOOM_MAX = ZOOM_STEP * ZOOM_STEP;
 
     /**
      * Entry point.

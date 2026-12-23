@@ -81,7 +81,10 @@ them even when a shortcut looks harmless:
 - **All input comes through tactroller.** No polling the OS keyboard, and no native listener of your own.
 - **Log through `sibarum.probe.Log`**, as `Log.of("distinction-graphs.<area>")`. stdout is for lines another program parses
   (`automation: localhost:<port>`), and for nothing else, including diagnostics.
-- **Nothing appears, moves or grows on hover**, and only command keys auto-repeat.
+- **The window is an abstraction for a singular control surface that changes only with express intent.** So nothing moves on
+  hover in a way that affects mouse events or obscures something on the screen: a button may swell or glow under the
+  pointer, but a menu may not open, nor a notification show, over something else in the window.
+- **Only command keys auto-repeat.**
 - **Nothing on screen changes in one frame, and anything clickable answers the pointer.** The framework does both
   with no code here: it fades every colour, opacity, word and image a view changes, fades nodes in and out as they are
   added, removed, shown and hidden, and lifts and presses anything with a click handler painted in a `Role`. What it

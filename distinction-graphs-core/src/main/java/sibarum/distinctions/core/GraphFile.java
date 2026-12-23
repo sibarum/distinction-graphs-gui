@@ -21,12 +21,12 @@ import java.util.Set;
  * name Golden pair
  * about Opening 1 and -1.
  * place 0 at 0.5 0.28 label one side
- * place 2 at 0.14 0.28 given 1 label sum
+ * place 2 at 0.14 0.28 placed given 1 label sum
  * distinction 0 sides 0 1 + 2 × 3
  * exchanged 0
  * </pre>
  *
- * <p>What a graph says is not in it: only what was given.
+ * <p>A place is {@code placed} when the person put it where it is. What a graph says is not in it: only what was given.
  */
 final class GraphFile {
 
@@ -43,6 +43,7 @@ final class GraphFile {
         }
         for (Place p : s.graph().places()) {
             out.append("place ").append(p.id()).append(" at ").append(p.x()).append(' ').append(p.y());
+            out.append(p.placed() ? " placed" : "");
             p.given().ifPresent(v -> out.append(" given ").append(v));
             out.append(" label ").append(p.label()).append('\n');
         }
@@ -94,18 +95,21 @@ final class GraphFile {
 
     private static Place place(String rest) {
         int label = rest.indexOf(" label ");
-        String[] w = rest.substring(0, label < 0 ? rest.length() : label).split(" +", 6);
+        String[] w = rest.substring(0, label < 0 ? rest.length() : label).split(" +", 5);
         if (label < 0 || !w[1].equals("at")) {
             throw new IllegalArgumentException("a place is: place 0 at 0.5 0.5 label a");
         }
+        String more = w.length > 4 ? w[4].strip() : "";
+        boolean placed = more.equals("placed") || more.startsWith("placed ");
+        more = placed ? more.substring("placed".length()).strip() : more;
         Optional<Value> given = Optional.empty();
-        if (w.length > 4) {
-            given = Value.stored(w[5]);
-            if (!w[4].equals("given") || given.isEmpty()) {
+        if (!more.isEmpty()) {
+            given = more.startsWith("given ") ? Value.stored(more.substring("given ".length()).strip()) : given;
+            if (given.isEmpty()) {
                 throw new IllegalArgumentException("not a value");
             }
         }
-        return new Place(Integer.parseInt(w[0]), rest.substring(label + 7), given, fraction(w[2]), fraction(w[3]));
+        return new Place(Integer.parseInt(w[0]), rest.substring(label + 7), given, fraction(w[2]), fraction(w[3]), placed);
     }
 
     private static float fraction(String s) {

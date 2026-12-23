@@ -15,6 +15,12 @@ await status.message Gave a the value 1
 click do.open-plus
 await status.message Opened a by +
 settle
+# Again makes nothing more, and a stays picked.
+click do.open-plus
+await status.message a is already open by +
+await picked a
+click place.mine-1-3
+await picked d
 type -1
 key ENTER
 await status.summary 2 given, 2 either way
@@ -57,8 +63,29 @@ await status.message product and a are one place now
 await graph.name Closing a pair 2
 settle
 
+# A graph just begun offers its first moves, and what came of clicking about is cleared in one step.
+click do.new-graph
+settle
+click first.open-plus
+await status.message Opened a by +
+settle
+click do.open-plus
+await status.message a is already open by +
+click do.clear-loose
+await status.message Cleared 3 loose places
+settle
+click history.undo
+settle
+click do.clear-loose
+await status.message Cleared 3 loose places
+settle
+
 # Losing one is asked about.
+click example.mine-2
+await graph.name Closing a pair 2
+settle
 key ESCAPE
+await picked Nothing picked
 click do.remove
 settle
 window Remove-this-graph?

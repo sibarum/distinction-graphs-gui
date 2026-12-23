@@ -5,6 +5,7 @@ import sibarum.distinctions.core.BoardMessages.Exchange;
 import sibarum.distinctions.core.BoardMessages.LetGo;
 import sibarum.distinctions.core.BoardMessages.Pick;
 import sibarum.distinctions.core.EditMessages.AddPlace;
+import sibarum.distinctions.core.EditMessages.ClearLoose;
 import sibarum.distinctions.core.EditMessages.NewGraph;
 import sibarum.distinctions.core.EditMessages.OpenPair;
 import sibarum.distinctions.core.EditMessages.Part;
@@ -38,12 +39,15 @@ record Intent(Command command) {
         JOIN_WITH(new With(Joining.How.JOIN), null),
         PART(new Part(), null),
         REMOVE(new Remove(), null),
+        CLEAR_LOOSE(new ClearLoose(), null),
         /** Sent by the window's history, as it undoes ({@link View}), and by nothing else. */
         UNDO(new Undo(), null),
         REDO(new Redo(), null),
         ZOOM_IN(null, 1),
         ZOOM_OUT(null, -1),
-        ZOOM_RESET(null, 0);
+        ZOOM_RESET(null, 0),
+        FOLD_LEFT(null, null),
+        FOLD_RIGHT(null, null);
 
         /** What this asks of the explorer; null for none. */
         final Object asks;

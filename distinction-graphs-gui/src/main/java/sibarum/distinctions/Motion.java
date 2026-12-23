@@ -28,6 +28,9 @@ final class Motion {
     /** What being seen costs, in milliseconds. */
     static final long CUE = 240;
 
+    /** What pointing something out costs: longer, as it is small and may be anywhere on the canvas. */
+    static final Timing POINT = Timing.millis(700, Timing.Curve.LINEAR);
+
     /** One-shot pictures over a node: this did not work. */
     final Cues cues;
 

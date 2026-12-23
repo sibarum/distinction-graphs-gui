@@ -31,6 +31,10 @@ public final class EditMessages {
     public record Remove() {
     }
 
+    /** Take away everything that says nothing yet and was never named. */
+    public record ClearLoose() {
+    }
+
     /** Call the picked place this, or, with no place picked, the graph. */
     public record Rename(String name) {
     }

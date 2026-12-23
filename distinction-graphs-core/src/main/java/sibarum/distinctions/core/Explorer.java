@@ -23,6 +23,7 @@ import sibarum.distinctions.core.BoardMessages.Open;
 import sibarum.distinctions.core.BoardMessages.Pick;
 import sibarum.distinctions.core.BoardMessages.Tidy;
 import sibarum.distinctions.core.EditMessages.AddPlace;
+import sibarum.distinctions.core.EditMessages.ClearLoose;
 import sibarum.distinctions.core.EditMessages.Confirmed;
 import sibarum.distinctions.core.EditMessages.NewGraph;
 import sibarum.distinctions.core.EditMessages.OpenPair;
@@ -37,6 +38,7 @@ import sibarum.distinctions.core.KeepMessages.Kept;
 import sibarum.distinctions.core.KeepMessages.Recalled;
 import sibarum.distinctions.core.graph.Build;
 import sibarum.distinctions.core.graph.Build.Built;
+import sibarum.distinctions.core.graph.Distinction;
 import sibarum.distinctions.core.graph.Graph;
 import sibarum.distinctions.core.graph.Place;
 import sibarum.distinctions.core.graph.Solver;
@@ -87,16 +89,17 @@ public final class Explorer {
      * @param made    how many changes were made
      * @param message what the last step has to say, or empty
      * @param alert   whether that is a refusal
+     * @param pointed the distinction it is refused because of, if one
      * @param keeping what is kept, and what is still to be
      * @param asking  the question the person is being asked
      */
     @Withers
     public record State(Sheet sheet, List<Sheet> own, int last, List<Sheet> past, List<Sheet> next, long era, long made,
-                        Picked picked, Optional<Joining> joining, String message, boolean alert, Keeping keeping,
+                        Picked picked, Optional<Joining> joining, String message, boolean alert, OptionalInt pointed, Keeping keeping,
                         Optional<Asking> asking) implements ExplorerStateWithers {
 
         public static final State INITIAL = new State(Examples.ALL.get(0).sheet(), List.of(), 0, List.of(), List.of(), 0, 0,
-                Picked.NOTHING, Optional.empty(), "", false, Keeping.NOTHING, Optional.empty());
+                Picked.NOTHING, Optional.empty(), "", false, OptionalInt.empty(), Keeping.NOTHING, Optional.empty());
 
         public State {
             own = List.copyOf(own);
@@ -109,11 +112,11 @@ public final class Explorer {
         }
 
         State saying(String what) {
-            return withMessage(what).withAlert(false);
+            return withMessage(what).withAlert(false).withPointed(OptionalInt.empty());
         }
 
         State refusing(String what) {
-            return withMessage(what).withAlert(true);
+            return withMessage(what).withAlert(true).withPointed(OptionalInt.empty());
         }
 
         /** This with {@code s} open and nothing done to it yet. */
@@ -145,7 +148,7 @@ public final class Explorer {
 
         /** What the view shows of this. */
         public Board board() {
-            return new Board(sheet, Solver.solve(graph(), sheet.exchanged()), picked, message, alert, joining,
+            return new Board(sheet, Solver.solve(graph(), sheet.exchanged()), picked, message, alert, pointed, joining,
                     own.stream().map(s -> new Board.Own(s.key(), s.name())).toList(),
                     new Board.Undoable(era, made, past.size(), next.size()));
         }
@@ -373,15 +376,28 @@ public final class Explorer {
                 .saying("Added " + b.graph().place(b.id()).label() + "."), out);
     }
 
-    /** The other closing is picked: give it a value too, and the pair is settled. */
+    /**
+     * The place opened stays picked, so asking twice does not open what the first made. A place is opened once by each
+     * operation: another pair that closes to it is made by closing two places and joining.
+     */
     public static State openPair(State s, OpenPair open, Out out) {
         if (!s.picked().isPlace()) {
             return shown(s.refusing("Pick the place to open first."), out);
         }
+        int id = s.picked().id();
+        Optional<Distinction> already = s.graph().distinctions().stream()
+                .filter(d -> d.closing(open.op()).orElse(-1) == id).findFirst();
+        if (already.isPresent()) {
+            return shown(s.refusing(label(s, id) + " is already open by " + open.op().sign() + ", into "
+                    + label(s, already.get().a()) + " and " + label(s, already.get().b()) + ".")
+                    .withPointed(OptionalInt.of(already.get().id())), out);
+        }
         State m = mine(s);
-        Built b = Build.open(m.graph(), s.picked().id(), open.op());
-        return shown(changed(m, b.graph()).withPicked(Picked.place(b.id())).saying("Opened " + label(s, s.picked().id())
-                + " by " + open.op().sign() + ". Give " + b.graph().place(b.id()).label() + " a value to settle the pair."), out);
+        Built b = Build.open(m.graph(), id, open.op());
+        String other = b.graph().place(b.id()).label();
+        return shown(changed(m, b.graph()).saying("Opened " + label(s, id) + " by " + open.op().sign() + ". Give "
+                + (s.board().standing(id) == Board.Standing.OPEN ? label(s, id) + " and " + other + " values" : other + " a value")
+                + " to settle the pair."), out);
     }
 
     public static State with(State s, With with, Out out) {
@@ -417,7 +433,7 @@ public final class Explorer {
     }
 
     private static Place named(Place p, String name) {
-        return new Place(p.id(), name, p.given(), p.x(), p.y());
+        return p.called(name);
     }
 
     /** Take away what is picked. With nothing picked it is the graph, which undo does not bring back, so that is asked. */
@@ -439,6 +455,18 @@ public final class Explorer {
         out.send(Ask.TOPIC, new Ask(out.run(), "Remove this graph?", s.sheet().name() + " and its file will be gone for good.",
                 List.of("Remove", "Cancel"), Explorer.class));
         return s.withAsking(Optional.of(new Asking(out.run(), s.sheet().key(), out.holdForPerson())));
+    }
+
+    /** What says nothing yet and was never named goes, as one change. */
+    public static State clearLoose(State s, ClearLoose clear, Out out) {
+        if (!s.board().loose()) {
+            return shown(s.refusing("There are no loose ends here."), out);
+        }
+        State m = mine(s);
+        Graph g = Build.withoutLoose(m.graph(), s.board().solution().found().keySet());
+        int gone = m.graph().places().size() - g.places().size();
+        return shown(changed(m, g).pickingWhatIsHere()
+                .saying("Cleared " + gone + (gone == 1 ? " loose place." : " loose places.")), out);
     }
 
     private static State answered(State s, Answer a, Out out) {
@@ -489,13 +517,13 @@ public final class Explorer {
 
     // ------------------------------------------------------------------ where things are
 
-    /** A place was put down. One that has gone meanwhile, another graph being open, is nothing. */
+    /** A place was put down, and stays where the person put it. One that has gone meanwhile, another graph being open, is nothing. */
     public static State moved(State s, Moved m, Out out) {
         if (s.graph().places().stream().noneMatch(p -> p.id() == m.place())) {
             return s;
         }
         Optional<Joining> half = s.joining();
-        return shown(changed(s, s.graph().with(m.place(), p -> p.at(m.at().x(), m.at().y()))).withJoining(half), out);
+        return shown(changed(s, s.graph().with(m.place(), p -> p.at(m.at().x(), m.at().y()).placed(true))).withJoining(half), out);
     }
 
     /** What {@link Arrange} is asked, as it is now. */
@@ -505,7 +533,7 @@ public final class Explorer {
         return s;
     }
 
-    /** {@link Arrange}'s answer, unless another graph was opened while it worked. */
+    /** {@link Arrange}'s answer, unless another graph was opened while it worked. What was placed by hand no longer is. */
     public static State laidOut(State s, LaidOut l, Out out) {
         if (!l.key().equals(s.sheet().key())) {
             return s;
@@ -513,7 +541,7 @@ public final class Explorer {
         Graph g = s.graph();
         for (var e : l.places().entrySet()) {
             At at = e.getValue();
-            g = g.with(e.getKey(), p -> p.at(at.x(), at.y()));
+            g = g.with(e.getKey(), p -> p.at(at.x(), at.y()).placed(false));
         }
         return shown(changed(s, g).saying("Laid out afresh."), out);
     }

@@ -32,6 +32,9 @@ The markers are a filter, not decoration:
 
 ## Findings
 
+All of these are on one list with everything else the framework owes, in the order to do them: `vexelray-framework`'s
+`docs/TODO.md`, *Found by Distinction Graphs*. A new one goes there too.
+
 
 ## FN-1 · A run cut by RESTART leaves its motion playing 🔬
 
@@ -56,7 +59,8 @@ give it a longer `within(...)`, which would not help. Four of eight tests failed
 The test ticks the clock itself (`ViewTest.rolling`). That had its own trap: `KronoGui.tick(Dur elapsed)` takes the
 moment to go to, not a step, so ticking by 16 each frame stops at 16 ms.
 
-Upstream: `Frames` ticks the clock a frame at a time, by default. And call that parameter `moment`.
+**Fixed upstream 2026-12-23**: `VexelApplication.frame` ticks the clock to now, and `ViewTest` no longer does. Left: call
+that parameter `moment`.
 
 ## FN-3 · A size or a zoom set by `ottermate` becomes the person's own 🔬
 
@@ -104,9 +108,11 @@ design it from.
 
 ## FN-7 · What the template leaves to every application 🔬
 
-- **No licence.** It writes no `LICENSE`, `LICENSE-docs` or `NOTICE`. They were copied from Cruncher.
+- **No licence.** It wrote no `LICENSE`, `LICENSE-docs` or `NOTICE`; they were copied from Cruncher. **Fixed upstream
+  2026-12-23**: it writes all three, and `--holder` says whose they are.
 - **The window calls itself by its module.** The title bar shows the pom's `<name>`, which is generated as
   `distinction-graphs-gui`, though the generator was given `--title "Distinction Graphs"`. Set by hand, as in Vexplore.
+  **Fixed upstream 2026-12-23**: the `-gui` pom is named by the title.
 - **An editor to remove.** Its files had to go first, 34 of them with their tests. `--modules` chooses what to add; no way was found to ask for an
   empty window with one component, one flow and one test.
 
@@ -136,3 +142,18 @@ Upstream: name the window in the message as `window` takes it (`Windows.java`, `
 `Flow.on(Button.Pressed.class, UNDO, REDO)` is refused: one address, or a family. Naming the two `history.undo` and
 `history.redo` and starting on `main.history.*` is better anyway, and the same idea (`main.do.*`) made one flow of every
 command. The message said what was wrong; it could add "or a family, `main.history.*`".
+
+## FN-11 · Jobs run in no order, so saves are queued by hand 🔬
+
+Two writes of one graph, asked one after the other, may finish the other way round and keep the older. `Explorer` lets one
+write out at a time and holds the newest behind it (`Keeping`, `Keep`, `Kept`). It costs a state, two messages and
+tests of their own, for something every application that saves as it goes needs.
+
+Upstream: a job declared in order for each key of its request, here the file.
+
+## FN-12 · Every application writes its own safe file write 🔬
+
+Write beside, then swap, so that a crash leaves the old file or the new one. `WriteGraphs` does it here, the template's
+`TextFile` does it for the editor, and `Settings` does it inside the runtime where nobody can call it.
+
+Upstream: one helper beside `AppHome`, used by all three.
