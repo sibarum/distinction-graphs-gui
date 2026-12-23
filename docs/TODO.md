@@ -5,22 +5,25 @@ Work on **Distinction Graphs** that is known about and not done, most wanted fir
 
 Keep an entry short enough that it does not need editing, and delete it when it is done rather than ticking it.
 
-## P1: next (milestone 2, *Build one*)
+## P1: next (milestone 3, *See a large one*)
 
-- [ ] Open a place: from a picked place, add a distinction whose sides are two new places and whose closing is it.
-- [ ] Close two places: pick two, and add the distinction they are the sides of.
-- [ ] Join two places into one (drop a card on another), and part them again.
-- [ ] Name a place, delete a place or a distinction.
-- [ ] Undo and redo, over the explorer's steps.
-- [ ] Save, open and remember the last graph. Decide the file form with `cott-ledger` and the Lean in mind.
+- [ ] Pan and zoom the canvas on its own; the window's zoom is all there is, and some 15 places fill it.
+- [ ] Fold part of a graph into one card, showing only its open places (a perspective).
+- [ ] Lay out with fewer wires crossing. `Spots`, which places what is new, already counts crossings; `Arrange` does not.
+- [ ] Agree the file form with `cott-ledger` and the Lean, before many graphs are kept in this one (`GraphFile`).
 
 ## P2: then
+
+- [ ] Drop a card on another to join them, once it cannot happen by accident.
+- [ ] Say in the middle of the canvas that another place is wanted, not only at the right and in the status line.
+- [ ] Export a graph and import one; a second window of it. Today a file is copied into the `graphs` folder by hand.
+- [ ] A graph with nothing kept of its past: undo starts afresh when it is opened again.
+- [ ] `Spots` is worked out in the explorer's step: under 0.3 s at 49 places, and growing. A job, if graphs get larger.
+- [ ] Values can grow without limit along a chain of products, and are worked out in the explorer's step. Say so past a size.
 
 - [ ] Mark what relied on a closing that does not hold, not only the closing.
 - [ ] Examples with a loop (a place that is a side of what it closes to) and with a value beyond this reading.
 - [ ] Play a reading move by move, from the round each `Finding` records.
-- [ ] Pan and zoom the canvas on its own; the window's zoom is all there is.
-- [ ] Fold part of a graph into one card.
 - [ ] Say in the picture why a wire has no arrow (it only had to agree), rather than only in the key.
 - [ ] Two different roots at once: a value with several roots, or a clearer way to say it is beyond this reading.
 

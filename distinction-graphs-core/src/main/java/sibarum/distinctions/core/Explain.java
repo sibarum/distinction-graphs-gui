@@ -26,6 +26,9 @@ public final class Explain {
 
     /** How the pick stands, in a sentence or two. */
     public static String standing(Board b) {
+        if (b.joining().isPresent()) {
+            return b.joining().get().how().prompt();
+        }
         if (b.picked().isDistinction()) {
             int d = b.picked().id();
             return b.clashesAt(d) ? clash(b, d)

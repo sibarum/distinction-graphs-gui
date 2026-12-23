@@ -3,7 +3,6 @@ package sibarum.distinctions.core;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import dev.vexelray.framework.core.WindowOpened;
 import sibarum.atchung.Atchung;
 import sibarum.atchung.Fatal;
 import sibarum.atchung.HandClock;
@@ -23,6 +22,7 @@ import sibarum.distinctions.core.BoardMessages.LetGo;
 import sibarum.distinctions.core.BoardMessages.Moved;
 import sibarum.distinctions.core.BoardMessages.Open;
 import sibarum.distinctions.core.BoardMessages.Pick;
+import sibarum.distinctions.core.KeepMessages.Recalled;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -59,7 +59,8 @@ class ExplorerTest {
                 .on(GIVE, b.step("flow.give", Explorer::give)).on(LET_GO, b.step("flow.letGo", Explorer::letGo))
                 .on(EXCHANGE, b.step("flow.exchange", Explorer::exchange))
                 .on(MOVED, b.step("flow.moved", Explorer::moved))
-                .on(BoardMessages.LAID_OUT_TOPIC, b.step("flow.laidOut", Explorer::laidOut));
+                .on(BoardMessages.LAID_OUT_TOPIC, b.step("flow.laidOut", Explorer::laidOut))
+                .on(KeepMessages.RECALLED_TOPIC, b.step("flow.recalled", Explorer::recalled));
         new Explorer(tick.inbox("explorer"), b);
         Inbox heard = tick.inbox("heard");
         heard.subscribe(Board.TOPIC, boards::add, 256);
@@ -90,9 +91,9 @@ class ExplorerTest {
     }
 
     @Test
-    void theWindowOpeningShowsTheFirstExample() {
-        Board b = tell(WindowOpened.TOPIC, new WindowOpened("main"));
-        assertEquals("foundation", b.example());
+    void withNothingKeptTheFirstExampleIsShown() {
+        Board b = tell(KeepMessages.RECALLED_TOPIC, new Recalled("", List.of(), 0, List.of()));
+        assertEquals("foundation", b.key());
         assertEquals("EITHER EITHER GIVEN GIVEN", standings(b));
     }
 
@@ -175,7 +176,7 @@ class ExplorerTest {
     void everyExampleReadsAndExplainsItself() {
         for (Examples.Example e : Examples.ALL) {
             Board b = open(e.key());
-            assertEquals(e.key(), b.example());
+            assertEquals(e.key(), b.key());
             assertEquals(e.key().equals("clash") ? 1 : 0, b.solution().clashes().size(), e.key());
             assertTrue(b.solution().beyond().isEmpty() && b.solution().whole(), e.key());
             for (var p : e.graph().places()) {

@@ -11,11 +11,11 @@ import java.util.Map;
  */
 public final class BoardMessages {
 
-    /** Open the example with this key. */
-    public record Open(String example) {
+    /** Open the example, or the graph of the person's own, with this key. */
+    public record Open(String key) {
     }
 
-    /** Pick a place or a distinction, or nothing. */
+    /** Pick a place or a distinction, or nothing. With something half done to two places, the other of them. */
     public record Pick(Picked what) {
     }
 
@@ -44,14 +44,14 @@ public final class BoardMessages {
     }
 
 
-    /** Lay out {@code graph}, starting from where its places are. {@code example} says which it was, coming back. */
-    public record Layout(String example, Graph graph) {
+    /** Lay out {@code graph}, starting from where its places are. {@code key} says which it was, coming back. */
+    public record Layout(String key, Graph graph) {
     }
 
     public static final Topic<Layout> LAYOUT_TOPIC = Topic.edge(Layout.class);
 
     /** Where {@link Arrange} put each place. */
-    public record LaidOut(String example, Map<Integer, At> places) {
+    public record LaidOut(String key, Map<Integer, At> places) {
         public LaidOut {
             places = Map.copyOf(places);
         }

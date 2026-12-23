@@ -28,8 +28,11 @@ public record Value(BigInteger a, BigInteger b, BigInteger d, BigInteger c) {
     private static final int SMALL = 10_000;
     private static final BigInteger SURE = BigInteger.valueOf(SMALL).pow(3);
 
+    /** What a person may type. The limits are on typing: a value of any length is read back from a file. */
     private static final Pattern WRITTEN = Pattern.compile(
             "([+-]?)(\\d{1,40}(?:\\.\\d{1,20})?)?(i|√(\\d{1,12}))?(?:/(\\d{1,40}))?");
+
+    private static final Pattern STORED = Pattern.compile("([+-]?)(\\d+(?:\\.\\d+)?)?(i|√(\\d+))?(?:/(\\d+))?");
 
     public Value {
         if (c.signum() == 0) {
@@ -65,8 +68,17 @@ public record Value(BigInteger a, BigInteger b, BigInteger d, BigInteger c) {
      * when it is none of these.
      */
     public static Optional<Value> parse(String text) {
+        return parse(WRITTEN, text);
+    }
+
+    /** A given value as {@link #toString} wrote it, however long. */
+    public static Optional<Value> stored(String text) {
+        return parse(STORED, text);
+    }
+
+    private static Optional<Value> parse(Pattern written, String text) {
         String s = text.replace(" ", "").replace('−', '-').replaceAll("sqrt\\(?(\\d+)\\)?", "√$1");
-        Matcher m = WRITTEN.matcher(s);
+        Matcher m = written.matcher(s);
         if (!m.matches() || m.group(2) == null && m.group(3) == null) {
             return Optional.empty();
         }

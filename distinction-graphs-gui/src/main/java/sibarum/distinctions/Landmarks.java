@@ -19,15 +19,23 @@ final class Landmarks {
     static final String ABOUT = "graph.about";
     static final String TIDY = "tidy";
 
-    /** One for each example: {@code example.golden}. */
+    /** One for each graph there is to open, an example or the person's own: {@code example.golden}, {@code example.mine-1}. */
     static final String EXAMPLE = "example.";
 
     /** What is picked: its name, how it stands, the value to give it, and how its value was reached. */
     static final String PICKED = "picked";
     static final String STANDING = "picked.standing";
     static final String VALUE = "picked.value";
-    static final String LET_GO = "picked.let-go";
-    static final String EXCHANGE = "picked.exchange";
+    /** What the picked place is called, or the graph when no place is picked. */
+    static final String CALLED = "picked.name";
+
+    /** A command's button: {@code do.exchange}, {@code do.open-plus} ({@link Intent.Command#landmark}). */
+    static final String DO = "do.";
+    static final String HISTORY = "history.";
+    /** Back and forth, through the window's history. */
+    static final String UNDO = "history.undo";
+    static final String REDO = "history.redo";
+
     static final String STEPS = "picked.steps";
 
     /** The status line, and its two slots. */
@@ -35,16 +43,16 @@ final class Landmarks {
     static final String STATUS_SUMMARY = "status.summary";
     static final String STATUS_MESSAGE = "status.message";
 
-    static String place(String example, int id) {
-        return PLACE + example + "-" + id;
+    static String place(String key, int id) {
+        return PLACE + key + "-" + id;
     }
 
-    static String distinction(String example, int id) {
-        return DISTINCTION + example + "-" + id;
+    static String distinction(String key, int id) {
+        return DISTINCTION + key + "-" + id;
     }
 
-    static String of(String example, Picked what) {
-        return what.isPlace() ? place(example, what.id()) : distinction(example, what.id());
+    static String of(String key, Picked what) {
+        return what.isPlace() ? place(key, what.id()) : distinction(key, what.id());
     }
 
     private Landmarks() {

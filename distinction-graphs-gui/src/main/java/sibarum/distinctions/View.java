@@ -1,6 +1,8 @@
 package sibarum.distinctions;
 
 import dev.vexelray.gui.core.Gui;
+import dev.vexelray.gui.core.edit.Change;
+import dev.vexelray.gui.core.edit.History;
 import dev.vexelray.gui.core.input.Shortcut;
 import dev.vexelray.gui.keymap.Keymap;
 import sibarum.atchung.Sender;
@@ -26,16 +28,28 @@ final class View {
 
     private final Gui gui;
     private final Ui ui;
+    private final Sender<Intent> intents;
+    /** The past the window's history was last brought in step with. */
+    private Board.Undoable known = new Board.Undoable(-1, 0, 0, 0);
 
     View(Gui gui, Keymap keys, Ui ui, Sender<Intent> intents, Sender<Tapped> tapped, Sender<Dragged> dragged,
          Sender<Dropped> dropped) {
         this.gui = gui;
         this.ui = ui;
+        this.intents = intents;
         ui.canvas().says(tapped, dragged, dropped);
         // Every chord as a declaration: a stable id, what the person calls it, and what it sends. The person may
         // rebind them from the title bar's key button, so a chord is written nowhere else.
         command(keys, intents, "pick.nothing", "Pick nothing", Command.PICK_NOTHING, Shortcut.of(Key.ESCAPE));
         command(keys, intents, "pick.exchange", "Exchange sides", Command.EXCHANGE, Shortcut.of(Key.E, Modifier.CONTROL));
+        command(keys, intents, "graph.new", "New graph", Command.NEW_GRAPH, Shortcut.of(Key.N, Modifier.CONTROL));
+        command(keys, intents, "graph.add", "Add a place", Command.ADD_PLACE, Shortcut.of(Key.P, Modifier.CONTROL));
+        command(keys, intents, "pick.open-plus", "Open by +", Command.OPEN_PLUS, Shortcut.of(Key.O, Modifier.CONTROL));
+        command(keys, intents, "pick.open-times", "Open by ×", Command.OPEN_TIMES,
+                Shortcut.of(Key.O, Modifier.CONTROL, Modifier.SHIFT));
+        command(keys, intents, "pick.close", "Close with another", Command.CLOSE_WITH, Shortcut.of(Key.K, Modifier.CONTROL));
+        command(keys, intents, "pick.join", "Join with another", Command.JOIN_WITH, Shortcut.of(Key.J, Modifier.CONTROL));
+        command(keys, intents, "pick.remove", "Remove", Command.REMOVE, Shortcut.of(Key.D, Modifier.CONTROL));
         command(keys, intents, "view.zoom-in", "Zoom in", Command.ZOOM_IN,
                 Shortcut.of(Key.EQUAL, Modifier.CONTROL), Shortcut.of(Key.NUMPAD_ADD, Modifier.CONTROL));
         command(keys, intents, "view.zoom-out", "Zoom out", Command.ZOOM_OUT,
@@ -51,8 +65,46 @@ final class View {
 
     /** Put {@code board}'s words up now, and give the motion that takes the canvas to it. */
     Motion show(Board board) {
+        remember(board.undo());
         ui.show(board);
         return ui.canvas().show(board);
+    }
+
+    /**
+     * A change to the graph, in the window's history. It holds nothing of the graph: the explorer has every past, and this
+     * is its place in the order of what the person did, among what they typed.
+     */
+    private record Step(Sender<Intent> intents, Command command) implements Change {
+
+        @Override
+        public Change apply() {
+            intents.send(new Intent(command));
+            return new Step(intents, command == Command.UNDO ? Command.REDO : Command.UNDO);
+        }
+    }
+
+    /**
+     * Bring the window's history in step with the explorer's: Ctrl+Z is the window's, and a field that has the keyboard
+     * takes it before any chord of the application's could. Only the newest board is seen, so there may be several.
+     */
+    private void remember(Board.Undoable now) {
+        History history = gui.history();
+        boolean another = now.era() != known.era();
+        if (another) {
+            history.forget(c -> c instanceof Step);
+        }
+        for (long i = another ? now.made() - now.past() : known.made(); i < now.made(); i++) {
+            history.record(new Step(intents, Command.UNDO));
+        }
+        known = now;
+    }
+
+    void back(boolean undo) {
+        if (undo) {
+            gui.undo(gui.history());
+        } else {
+            gui.redo(gui.history());
+        }
     }
 
     void drag(int place, At at) {

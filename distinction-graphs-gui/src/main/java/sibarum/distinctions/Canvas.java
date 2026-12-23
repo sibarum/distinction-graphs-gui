@@ -27,6 +27,7 @@ import sibarum.distinctions.core.BoardMessages.At;
 import sibarum.distinctions.core.Picked;
 import sibarum.distinctions.core.graph.Distinction;
 import sibarum.distinctions.core.graph.Place;
+import sibarum.distinctions.core.graph.Spots;
 import sibarum.kronometer.Dur;
 import sibarum.kronometer.anim.Ease;
 import sibarum.kronometer.anim.Motion;
@@ -39,6 +40,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.IntFunction;
 
 /**
  * The graph, drawn. A place is a card, a distinction is the round joint its wires meet at, and both are nodes, so they
@@ -108,38 +110,40 @@ final class Canvas {
             this.value = value;
             this.going = new Going(at.x(), at.y(), 0);
         }
-    }
 
-    /** A distinction's joint: where its cards are says where it is. {@code going}: opacity. */
-    private static final class Joint {
-        final Node node;
-        final Distinction distinction;
-        final String example;
-        final Going going = new Going(0);
-        boolean leaving;
-
-        Joint(Node node, Distinction distinction, String example) {
-            this.node = node;
-            this.distinction = distinction;
-            this.example = example;
+        At at() {
+            return new At(going.now[0], going.now[1]);
         }
     }
 
-    /** A wire. {@code going}: opacity, how much a value goes out along it, how much in, how lit, how much it clashes. */
+    /** A distinction's joint, in the middle of its cards. {@code going}: x, y, opacity. */
+    private static final class Joint {
+        final Node node;
+        Distinction distinction;
+        final Going going;
+        boolean leaving;
+
+        Joint(Node node, Distinction distinction, At at) {
+            this.node = node;
+            this.distinction = distinction;
+            this.going = new Going(at.x(), at.y(), 0);
+        }
+    }
+
+    /** A wire. {@code going}: opacity, how much a value goes out along it, how much in, how lit, how much it clashes, and how far it
+     * bows as a part of its length: 0 but where two join the same two things. */
     private static final class Line {
-        final Joint joint;
+        Joint joint;
         final String card;
-        final Leg leg;
-        /** How far it bows, as a part of its length: 0 but where two join the same two things. */
-        final float bow;
-        final Going going = new Going(0, 0, 0, 0, 0);
+        Leg leg;
+        final Going going;
         boolean leaving;
 
         Line(Joint joint, String card, Leg leg, float bow) {
             this.joint = joint;
             this.card = card;
             this.leg = leg;
-            this.bow = bow;
+            this.going = new Going(0, 0, 0, 0, 0, bow);
         }
     }
 
@@ -157,6 +161,8 @@ final class Canvas {
     private float h;
     private float cardW;
     private float cardH;
+    /** The key of the graph shown. */
+    private String shown = "";
     /** Which of the motions given is the last. */
     private long newest;
 
@@ -191,18 +197,29 @@ final class Canvas {
 
     /** Set everything off for {@code b}, and give the motion that gets it there. */
     Motion show(Board b) {
-        String of = b.example();
+        String of = b.key();
         Set<Integer> litPlaces = b.litPlaces();
         Set<Integer> litDistinctions = b.litDistinctions();
-        boolean aside = b.picked().kind() != Picked.Kind.NOTHING;
+        // While the other of two places is being picked, every place is one it could be.
+        boolean aside = b.picked().kind() != Picked.Kind.NOTHING && b.joining().isEmpty();
+        boolean same = of.equals(shown);
+        shown = of;
         cards.values().forEach(c -> c.leaving = true);
         joints.values().forEach(j -> j.leaving = true);
         lines.values().forEach(l -> l.leaving = true);
 
+        for (Place p : b.graph().places()) {
+            Card c = cards.computeIfAbsent(Landmarks.place(of, p.id()), name -> card(name, p, same ? origin(b, p) : at(p)));
+            c.leaving = false;
+            c.going.to(p.x(), p.y(), aside && !litPlaces.contains(p.id()) ? ASIDE : 1);
+            dress(c, b, p);
+        }
         for (Distinction d : b.graph().distinctions()) {
             Joint j = joints.computeIfAbsent(Landmarks.distinction(of, d.id()), name -> joint(name, d, of));
             j.leaving = false;
-            j.going.to(aside && !litDistinctions.contains(d.id()) ? ASIDE : 1);
+            j.distinction = d;
+            At goal = middle(d, p -> at(b.graph().place(p)));
+            j.going.to(goal.x(), goal.y(), aside && !litDistinctions.contains(d.id()) ? ASIDE : 1);
             boolean clash = b.clashesAt(d.id());
             boolean choice = b.solution().choices().contains(d.id());
             boolean here = b.picked().equals(Picked.distinction(d.id()));
@@ -212,12 +229,6 @@ final class Canvas {
                     .textColor(clash ? Role.DANGER : Look.EMPHASIS)
                     .background(here ? Role.SELECTION : Role.RAISED)
                     .border(Length.dp(2), clash ? Role.DANGER : here ? Role.INK : choice ? Look.EMPHASIS : Role.EDGE);
-        }
-        for (Place p : b.graph().places()) {
-            Card c = cards.computeIfAbsent(Landmarks.place(of, p.id()), name -> card(name, p));
-            c.leaving = false;
-            c.going.to(p.x(), p.y(), aside && !litPlaces.contains(p.id()) ? ASIDE : 1);
-            dress(c, b, p);
         }
         Map<String, Integer> pairs = new HashMap<>();
         List<Wire> all = b.wires();
@@ -230,14 +241,16 @@ final class Canvas {
             Line l = lines.computeIfAbsent(of + "/" + pair + "/" + nth, key -> new Line(
                     joints.get(Landmarks.distinction(of, x.distinction())), Landmarks.place(of, x.place()), x.leg(), bow));
             l.leaving = false;
+            l.joint = joints.get(Landmarks.distinction(of, x.distinction()));
+            l.leg = x.leg();
             boolean clash = x.leg() != Leg.SIDE && b.clashesAt(x.distinction()) && b.clashes(x.place());
             boolean lit = b.lit(x);
             l.going.to(aside && !lit ? ASIDE : 1, x.way() == Way.OUT ? 1 : 0, x.way() == Way.IN ? 1 : 0, lit ? 1 : 0,
-                    clash ? 1 : 0);
+                    clash ? 1 : 0, bow);
         }
         cards.values().stream().filter(c -> c.leaving).forEach(c -> c.going.to(c.going.now[0], c.going.now[1], 0));
-        joints.values().stream().filter(j -> j.leaving).forEach(j -> j.going.to(0));
-        lines.values().stream().filter(l -> l.leaving).forEach(l -> l.going.to(0, 0, 0, 0, 0));
+        joints.values().stream().filter(j -> j.leaving).forEach(j -> j.going.to(j.going.now[0], j.going.now[1], 0));
+        lines.values().stream().filter(l -> l.leaving).forEach(l -> l.going.to(0, 0, 0, 0, 0, l.going.now[5]));
         glide(0);
         long mine = ++newest;
         return () -> {
@@ -284,14 +297,23 @@ final class Canvas {
 
     /** A held place is here now, whatever it was on its way to. */
     void drag(int place, At at) {
-        for (Map.Entry<String, Card> e : cards.entrySet()) {
-            Card c = e.getValue();
-            if (!c.leaving && e.getKey().endsWith("-" + place)) {
-                c.going.to[0] = c.going.from[0] = c.going.now[0] = at.x();
-                c.going.to[1] = c.going.from[1] = c.going.now[1] = at.y();
+        Card held = cards.get(Landmarks.place(shown, place));
+        if (held == null || held.leaving) {
+            return;
+        }
+        put(held.going, at);
+        for (Joint j : joints.values()) {
+            if (!j.leaving && j.distinction.places().contains(place)) {
+                put(j.going, middle(j.distinction, p -> cards.get(Landmarks.place(shown, p)).at()));
             }
         }
         draw();
+    }
+
+    /** {@code g} is here now, whatever it was on its way to. */
+    private static void put(Going g, At at) {
+        g.to[0] = g.from[0] = g.now[0] = at.x();
+        g.to[1] = g.from[1] = g.now[1] = at.y();
     }
 
     /** Every card on the canvas, those still leaving included, by its landmark, and where it is now. */
@@ -303,7 +325,7 @@ final class Canvas {
 
     // ------------------------------------------------------------------ the nodes
 
-    private Card card(String name, Place p) {
+    private Card card(String name, Place p, At from) {
         Node label = gui.text(p.label()).textSize(Type.TINY).textColor(Role.DIM).width(Length.grow(1))
                 .ellipsis(Ellipsis.END);
         Node kind = gui.text("").textSize(Type.TINY);
@@ -312,7 +334,7 @@ final class Canvas {
                 .gap(Length.rem(.15f)).justify(Justify.CENTER).alignItems(AlignItems.STRETCH).corner(Length.rem(.5f))
                 .scroll(false, false).role("button").opacity(0)
                 .children(gui.row().gap(Length.rem(.4f)).alignItems(AlignItems.CENTER).children(label, kind), value);
-        Card c = new Card(node, label, kind, value, new At(p.x(), p.y()));
+        Card c = new Card(node, label, kind, value, from);
         heard(node, name, Picked.place(p.id()), c.going);
         gui.hear(node, NodeEvent.RESIZE, layout -> {
             // Every card is one size, which zoom changes and the canvas's own size does not say.
@@ -326,13 +348,13 @@ final class Canvas {
         return c;
     }
 
-    private Joint joint(String name, Distinction d, String example) {
+    private Joint joint(String name, Distinction d, String key) {
         Node node = gui.text("").size(Length.rem(JOINT), Length.rem(JOINT)).corner(Length.rem(JOINT / 2))
                 .textSize(Type.SMALL).align(dev.vexelray.text.TextLayout.HAlign.CENTER, dev.vexelray.text.TextLayout.VAlign.MIDDLE)
                 .role("button").opacity(0);
         heard(node, name, Picked.distinction(d.id()), null);
         stage.append(node);
-        return new Joint(node, d, example);
+        return new Joint(node, d, middle(d, p -> cards.get(Landmarks.place(key, p)).at()));
     }
 
     /** Say what is done to {@code node}: a tap, Enter, and where a place that can be dragged ({@code going}) is taken. */
@@ -378,6 +400,7 @@ final class Canvas {
         boolean here = b.picked().equals(Picked.place(p.id()));
         Role tone = clash ? Role.DANGER : tone(s);
         c.value.text(b.value(p.id())).textColor(s == Standing.OPEN ? Role.FAINT : Role.INK);
+        c.label.text(p.label());
         c.kind.text(clash ? "does not hold" : s.word()).textColor(clash ? Role.DANGER : s == Standing.OPEN ? Role.DIM : tone);
         // Given is a filled card, computed an outlined one: told apart without the colour, and by the word as well.
         c.node.background(s == Standing.GIVEN ? Look.GIVEN_FILL : here ? Role.RAISED : Role.PAGE)
@@ -402,8 +425,8 @@ final class Canvas {
             c.node.floatAt(middle(c.going.now[0], CARD_W), middle(c.going.now[1], CARD_H)).opacity(c.going.now[2]);
         }
         for (Joint j : joints.values()) {
-            At at = at(j);
-            j.node.floatAt(middle(at.x(), JOINT), middle(at.y(), JOINT)).opacity(j.going.now[0]);
+            float[] at = j.going.now;
+            j.node.floatAt(middle(at[0], JOINT), middle(at[1], JOINT)).opacity(at[2]);
         }
         if (w <= 0 || h <= 0 || cardH <= 0) {
             return;
@@ -412,37 +435,45 @@ final class Canvas {
         for (Line l : lines.values()) {
             Card c = cards.get(l.card);
             if (c != null) {
-                wire(sketch, l, at(l.joint), c.going.now);
+                wire(sketch, l, l.joint.going.now, c.going.now);
             }
         }
         wires.picture(sketch.picture());
     }
 
-    /** Between its places, nearer its sides, so that two distinctions on the same places are not in one spot. */
-    private At at(Joint j) {
-        float x = 0;
-        float y = 0;
-        float weight = 0;
-        Distinction d = j.distinction;
-        for (int p : d.places()) {
-            float much = p == d.a() || p == d.b() ? 1.5f : 1;
-            float[] at = cards.get(Landmarks.place(j.example, p)).going.now;
-            x += at[0] * much;
-            y += at[1] * much;
-            weight += much;
+    private static At middle(Distinction d, IntFunction<At> where) {
+        float[] m = Spots.middle(d, p -> new float[] {where.apply(p).x(), where.apply(p).y()});
+        return new At(m[0], m[1]);
+    }
+
+    private static At at(Place p) {
+        return new At(p.x(), p.y());
+    }
+
+    /** Where a place new to the graph shown comes from: a place it is connected to that is here already, else its own spot. */
+    private At origin(Board b, Place p) {
+        for (Distinction d : b.graph().distinctions()) {
+            if (d.places().contains(p.id())) {
+                for (int q : d.places()) {
+                    Card c = cards.get(Landmarks.place(b.key(), q));
+                    if (c != null) {
+                        return c.at();
+                    }
+                }
+            }
         }
-        return new At(x / weight, y / weight);
+        return at(p);
     }
 
     private static Length middle(float at, float rem) {
         return new Length.Less(Length.percent(at * 100), Length.rem(rem / 2));
     }
 
-    private void wire(Sketch sketch, Line l, At joint, float[] card) {
+    private void wire(Sketch sketch, Line l, float[] joint, float[] card) {
         float[] n = l.going.now;
         double unit = cardH / CARD_H;   // px in a rem
-        double x0 = joint.x() * w;
-        double y0 = joint.y() * h;
+        double x0 = joint[0] * w;
+        double y0 = joint[1] * h;
         double x1 = card[0] * w;
         double y1 = card[1] * h;
         double far = Math.hypot(x1 - x0, y1 - y0);
@@ -450,8 +481,8 @@ final class Canvas {
             return;
         }
         // A curve through a middle pushed aside by the bow; straight when there is none.
-        double mx = (x0 + x1) / 2 - (y1 - y0) * l.bow;
-        double my = (y0 + y1) / 2 + (x1 - x0) * l.bow;
+        double mx = (x0 + x1) / 2 - (y1 - y0) * n[5];
+        double my = (y0 + y1) / 2 + (x1 - x0) * n[5];
         double from = Math.min(.4, JOINT / 2 * unit / far);
         double to = 1;
         while (to > from && Math.abs(curve(x0, mx, x1, to) - x1) < cardW / 2 + 2
@@ -463,7 +494,7 @@ final class Canvas {
         }
         Paint paint = fade(mix(mix(Role.EDGE, Role.DIM, Math.max(n[1], n[2])), Role.INK, n[3]), n[4], n[0]);
         double thick = unit * (.085 + .06 * n[3]);
-        int parts = l.bow == 0 ? 1 : 24;
+        int parts = n[5] == 0 ? 1 : 24;
         double[] xs = new double[parts + 1];
         double[] ys = new double[parts + 1];
         for (int i = 0; i <= parts; i++) {

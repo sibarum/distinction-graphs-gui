@@ -1,0 +1,68 @@
+# Building a graph: from nothing to the golden pair, joined, undone, kept. Run it from the repository's folder, with a
+# home of its own, removed first, so that no graph of yours is touched:
+#   ottermate --script checks/build.txt --launch mvn.cmd compile exec:exec -Dautomation=0 \
+#             -Dapp.jvmArgs=-Ddistinction-graphs.home=target/check-home
+await graph.name Foundation
+settle
+
+# One place, opened by +, and two values: the pair follows.
+click do.new-graph
+await graph.name My graph
+settle
+type 1
+key ENTER
+await status.message Gave a the value 1
+click do.open-plus
+await status.message Opened a by +
+settle
+type -1
+key ENTER
+await status.summary 2 given, 2 either way
+
+# One more than a side: close it with the 1.
+click place.mine-1-1
+await picked b
+click do.close-with
+await picked.standing Now pick the other side
+click place.mine-1-0
+await status.message Closed b and a
+await status.summary 2 given, 4 either way
+settle
+
+# Ctrl+Z is the window's, wherever the keyboard is; and the buttons are the same thing.
+key CTRL+Z
+await status.summary 2 given, 2 either way
+click history.redo
+await status.summary 2 given, 4 either way
+settle
+
+# Named, and there in the list by its new name.
+key ESCAPE
+click picked.name
+key CTRL+A
+type Golden, by hand
+key ENTER
+await graph.name Golden, by hand
+await example.mine-1 Golden, by hand
+
+# An example is copied by the first change to what is in it, and is as it was afterwards.
+click example.closing
+await graph.name Closing a pair
+settle
+click place.closing-0
+await picked a
+click do.join-with
+click place.closing-3
+await status.message product and a are one place now
+await graph.name Closing a pair 2
+settle
+
+# Losing one is asked about.
+key ESCAPE
+click do.remove
+settle
+window Remove-this-graph?
+key ESCAPE
+window main
+settle
+await graph.name Closing a pair 2

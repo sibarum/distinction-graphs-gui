@@ -1,5 +1,6 @@
 # The main path: pick, let go, give, exchange, drag, refuse, tidy. Run it from the repository's folder:
-#   ottermate --script checks/explore.txt --launch mvn.cmd compile exec:exec -Dautomation=0
+#   ottermate --script checks/explore.txt --launch mvn.cmd compile exec:exec -Dautomation=0 \
+#             -Dapp.jvmArgs=-Ddistinction-graphs.home=target/check-home
 await graph.name Foundation
 settle
 
@@ -10,7 +11,7 @@ settle
 await status.summary 2 given, 2 computed
 click place.closing-1
 await picked b
-click picked.let-go
+click do.let-go
 await status.summary 1 given, 3 open
 click place.closing-2
 await picked sum
@@ -35,7 +36,7 @@ await graph.name Golden pair
 settle
 click place.golden-5
 await picked.steps (3 + √5)/2
-click picked.exchange
+click do.exchange
 await picked.steps (3 - √5)/2
 key CTRL+E
 await picked.steps (3 + √5)/2

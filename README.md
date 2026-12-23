@@ -25,7 +25,7 @@ last left it, at 1360x860 the first time.
 mvn compile exec:exec -Dapp.args=120                      # 120 frames and quit
 mvn compile exec:exec -Dautomation=0                      # a driving socket on a free port (see Taking a screenshot)
 mvn test                                                  # the values, the solver, the explorer, the real tree headless
-ottermate --script checks/explore.txt --launch mvn.cmd compile exec:exec -Dautomation=0    # the main path, in the real window
+# the main paths, in the real window: checks/explore.txt and checks/build.txt each say how to run them
 ```
 
 ## A native executable
@@ -96,17 +96,37 @@ groups the button with other Java programs, and pinning it pins Java. The native
 - **Exchange sides** when both ways round hold (⇄). When only one fits the rest of the graph, there is nothing to choose.
 - **Drag** a place to move it, and **Tidy** to have it all laid out afresh.
 
+And to build one:
+
+- **New graph** starts one of your own, with one place. **Add a place** puts another in the open graph.
+- **Open by +** or **by ×** makes the picked place a closing: a new pair that closes to it that way, and a new place for
+  the other closing.
+- **Close with…**, then pick another place: the two are the sides of a new distinction. The same place again makes the
+  sides equal.
+- **Join with…**, then pick another place: the two are one. **Part** takes a shared place apart again, one for each use.
+- **Remove** takes away the picked place or distinction, or, with nothing picked, the graph, which it asks about first.
+- **Call it** renames the picked place, or, with nothing picked, the graph.
+
+An example never changes: the first change to what is *in* one makes a copy that is yours. Yours are saved as you go, a
+readable file each in `~/.distinction-graphs/graphs`, and the one open last is there next time. Undo goes back through
+everything done since a graph was opened.
+
 | Keys | Does |
 | --- | --- |
-| Escape | pick nothing |
+| Escape | pick nothing, or stop picking the other of two |
 | Ctrl+E | exchange the sides of the opened pair the pick is about |
+| Ctrl+Z / Ctrl+Y | undo / redo, what is being typed first |
+| Ctrl+N, Ctrl+P | a new graph; a new place |
+| Ctrl+O / Ctrl+Shift+O | open the picked place by + / by × |
+| Ctrl+K, Ctrl+J | close it with another; join it with another |
+| Ctrl+D | remove what is picked |
 | Ctrl+= / Ctrl+- / Ctrl+0 | zoom |
 
 Those are the defaults. **Key bindings** in the application's menu lists every command and lets you give each one other
 keys. A new command goes in `View`'s constructor, under an id that stays the same once it has shipped.
 
 What it does not do: a value that needs two different roots at once (`√2 + √3`) is left open and said to be beyond this
-reading, never rounded. Graphs cannot be built or saved yet ([docs/TODO.md](docs/TODO.md)).
+reading, never rounded.
 
 ## How it is put together
 
@@ -120,10 +140,14 @@ once). They talk by messages, and what the person does is a **flow**. Read these
 | --- | --- |
 | `graph/Value.java` | an exact value, `(a + b√d)/c`. |
 | `graph/Graph.java`, `Place.java`, `Distinction.java`, `Op.java` | the graph: places, and the distinctions that name them. Two distinctions are connected exactly when they name one place. |
+| `graph/Build.java`, `graph/Spots.java` | **changing a graph**: open, close, join, part, remove, each a function from one graph to the next; and where what is new goes. |
 | `graph/Solver.java` | **what a graph says**: closing, completing and opening until nothing more follows, trying both ways round for each opened pair. A pure function, giving a `Solution`: each value with its reason (`Finding`), the choices, the clashes. |
 | `Board.java`, `Explain.java` | what the view shows, and the questions it asks of it: how a place stands, which way a wire goes, what the pick rests on, and the words for it. |
 | `Explorer.java` | **the controller**: what is open, given, exchanged and picked, as declared steps on one immutable state. Every step ends by sending the whole `Board`. |
 | `BoardMessages.java` | the messages: what a flow asks of the explorer, and the layout job's request and reply. |
+| `EditMessages.java`, `Joining.java` | what the person asks of the graph itself, and a thing half done to two places. |
+| `Sheet.java`, `GraphFile.java` | a graph with its name, and the same as text: the file it is kept in. |
+| `KeepMessages.java`, `ReadGraphs.java`, `WriteGraphs.java` | keeping the person's own between runs. Jobs have no order, so one write is out at a time. |
 | `Arrange.java` | the job that lays a graph out. |
 | `Examples.java` | the graphs on the left. |
 | `Core.java` | the list of this module's component and jobs. A new one goes on it, or nothing builds it. |
@@ -163,6 +187,13 @@ return Flow.on(Board.class)
 So the view has no `@Subscribe` and hears no widget, a new command never thinks about animation, and pressing faster
 than things glide ends at the last thing pressed. Dragging is a flow on the view alone (`during` the moves, `until` the
 drop), so a card is under the pointer in the frame it moved; the explorer hears once, at the drop.
+
+### Undo
+
+The explorer keeps every past, as whole graphs, and nothing else could undo rightly. But Ctrl+Z is the window's, and a
+field that has the keyboard hears it before any chord of the application's. So each change also has an entry in the
+window's own history (`View.remember`), which holds nothing and, undone, asks the explorer. Typing and graph changes are
+then one past, in the order they were made.
 
 ### Threading, in one paragraph
 

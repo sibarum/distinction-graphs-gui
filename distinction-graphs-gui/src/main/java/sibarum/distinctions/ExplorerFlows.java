@@ -1,5 +1,6 @@
 package sibarum.distinctions;
 
+import dev.vexelray.framework.core.WindowOpened;
 import dev.vexelray.gui.widget.Button;
 import dev.vexelray.gui.widget.TextField;
 import dev.vexelray.runtime.api.Flow;
@@ -19,8 +20,21 @@ import sibarum.distinctions.core.BoardMessages.Moved;
 import sibarum.distinctions.core.BoardMessages.Open;
 import sibarum.distinctions.core.BoardMessages.Pick;
 import sibarum.distinctions.core.BoardMessages.Tidy;
+import sibarum.distinctions.core.EditMessages.AddPlace;
+import sibarum.distinctions.core.EditMessages.Confirmed;
+import sibarum.distinctions.core.EditMessages.NewGraph;
+import sibarum.distinctions.core.EditMessages.OpenPair;
+import sibarum.distinctions.core.EditMessages.Part;
+import sibarum.distinctions.core.EditMessages.Redo;
+import sibarum.distinctions.core.EditMessages.Remove;
+import sibarum.distinctions.core.EditMessages.Rename;
+import sibarum.distinctions.core.EditMessages.Undo;
+import sibarum.distinctions.core.EditMessages.With;
 import sibarum.distinctions.core.Explorer;
 import sibarum.distinctions.core.Explorer.State;
+import sibarum.distinctions.core.KeepMessages.Recall;
+import sibarum.distinctions.core.KeepMessages.Recalled;
+import sibarum.distinctions.core.ReadGraphs;
 import sibarum.kronometer.anim.Motion;
 
 import java.time.Duration;
@@ -42,8 +56,10 @@ final class ExplorerFlows {
     static final String EXAMPLES = MAIN + Landmarks.EXAMPLE + "*";
     static final String PLACES = MAIN + Landmarks.PLACE + "*";
     static final String VALUE = MAIN + Landmarks.VALUE;
-    static final String LET_GO = MAIN + Landmarks.LET_GO;
-    static final String EXCHANGE = MAIN + Landmarks.EXCHANGE;
+    static final String CALLED = MAIN + Landmarks.CALLED;
+    static final String COMMANDS = MAIN + Landmarks.DO + "*";
+    static final String UNDO = MAIN + Landmarks.UNDO;
+    static final String HISTORY = MAIN + Landmarks.HISTORY + "*";
     static final String TIDY = MAIN + Landmarks.TIDY;
 
     private ExplorerFlows() {
@@ -56,7 +72,16 @@ final class ExplorerFlows {
                 .retrigger(Retrigger.RESTART);
     }
 
-    /** <b>An example's button</b> opens it. */
+    /** <b>The window opens</b>: what was kept is read, and what was open last is shown. */
+    static Flow starting() {
+        return Flow.on(WindowOpened.class)
+                .then(WindowOpened.class, Flow.decide(ExplorerFlows::recall))
+                .then(Recall.class, Flow.work(ReadGraphs.class))
+                .then(Recalled.class, Flow.step(State.class, Explorer::recalled))
+                .retrigger(Retrigger.IGNORE);
+    }
+
+    /** <b>A graph's button</b>, an example's or one of the person's own, opens it. */
     static Flow opening() {
         return Flow.on(Button.Pressed.class, EXAMPLES)
                 .then(Button.Pressed.class, Flow.decide(ExplorerFlows::example))
@@ -103,20 +128,44 @@ final class ExplorerFlows {
                 .retrigger(Retrigger.MANY);
     }
 
-    static Flow lettingGo() {
-        return Flow.on(Button.Pressed.class, LET_GO)
-                .then(Button.Pressed.class, Flow.decide(ExplorerFlows::letGo))
-                .then(LetGo.class, Flow.step(State.class, Explorer::letGo))
+    /** <b>Enter in the name field</b> renames the picked place, or the graph. */
+    static Flow naming() {
+        return Flow.on(TextField.Submitted.class, CALLED)
+                .then(TextField.Submitted.class, Flow.decide(ExplorerFlows::rename))
+                .then(Rename.class, Flow.step(State.class, Explorer::rename))
                 .retrigger(Retrigger.MANY);
     }
 
-    /** <b>The other way round</b>: the exchange button, or a chord that asks the explorer something. */
+    /**
+     * <b>A command</b>: its button or its chord, each one of the explorer's steps. Removing a graph is the one that takes
+     * two: the first asks the person, and holds the run until they say.
+     */
     static Flow commanding() {
-        return Flow.on(Button.Pressed.class, EXCHANGE).orOn(Intent.class)
-                .then(Button.Pressed.class, Flow.decide(ExplorerFlows::exchange))
+        return Flow.on(Button.Pressed.class, COMMANDS).orOn(Intent.class)
+                .then(Button.Pressed.class, Flow.decide(ExplorerFlows::pressed))
                 .or(Intent.class, Flow.decide(ExplorerFlows::asks))
-                .then(Exchange.class, Flow.step(State.class, Explorer::exchange))
-                .or(Pick.class, Flow.step(State.class, Explorer::pick))
+                .then(Pick.class, Flow.step(State.class, Explorer::pick))
+                .or(LetGo.class, Flow.step(State.class, Explorer::letGo))
+                .or(Exchange.class, Flow.step(State.class, Explorer::exchange))
+                .or(NewGraph.class, Flow.step(State.class, Explorer::newGraph))
+                .or(AddPlace.class, Flow.step(State.class, Explorer::addPlace))
+                .or(OpenPair.class, Flow.step(State.class, Explorer::openPair))
+                .or(With.class, Flow.step(State.class, Explorer::with))
+                .or(Part.class, Flow.step(State.class, Explorer::part))
+                .or(Undo.class, Flow.step(State.class, Explorer::undo))
+                .or(Redo.class, Flow.step(State.class, Explorer::redo))
+                .or(Remove.class, Flow.step(State.class, Explorer::remove))
+                .then(Confirmed.class, Flow.step(State.class, Explorer::removeGraph))
+                .retrigger(Retrigger.MANY);
+    }
+
+    /**
+     * <b>The undo and redo buttons</b> do what Ctrl+Z and Ctrl+Y do, which the window's history hears for itself: what is
+     * being typed first, then the graph. The graph's turn comes back as an {@link Intent}.
+     */
+    static Flow undoing() {
+        return Flow.on(Button.Pressed.class, HISTORY)
+                .then(Button.Pressed.class, Flow.tell(View.class, ExplorerFlows::back))
                 .retrigger(Retrigger.MANY);
     }
 
@@ -167,12 +216,20 @@ final class ExplorerFlows {
         return new Give(s.text());
     }
 
-    static LetGo letGo(Button.Pressed p) {
-        return new LetGo();
+    static Recall recall(WindowOpened w) {
+        return w.main() ? new Recall() : null;
     }
 
-    static Exchange exchange(Button.Pressed p) {
-        return new Exchange();
+    static Rename rename(TextField.Submitted s) {
+        return new Rename(s.text());
+    }
+
+    static void back(View view, Button.Pressed p) {
+        view.back(p.button().equals(UNDO));
+    }
+
+    static Object pressed(Button.Pressed p) {
+        return Intent.Command.of(p.button().substring(MAIN.length())).asks;
     }
 
     static Object asks(Intent i) {

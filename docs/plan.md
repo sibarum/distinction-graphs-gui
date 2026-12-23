@@ -22,8 +22,8 @@ side, so the other side), *open* (both closings, so the pair, but not which side
 **1. See one.** *Done.* Examples, exact solving with reasons, the canvas, giving and letting go, exchanging sides,
 picking to see what a value rests on, dragging, laying out.
 
-**2. Build one.** Graphs are only the examples now. Open a place into a pair, close two places, join two places into
-one, name them, delete, undo. Save and reopen, and come back where you left off.
+**2. Build one.** *Done.* Open a place into a pair, close two places, join two into
+one and part them, name, remove, undo. Kept as they change, and there next time.
 
 **3. See a large one.** Pan and zoom the canvas, fold a part of a graph into one card (a perspective: only its open
 places show), find a place by name. A layout that keeps wires from crossing.
@@ -42,4 +42,4 @@ They are `cott-lean`'s (`Distinctions/docs/hypotheses.md`), and each is a reason
 
 - Does a contradiction reach only what relied on it? Mark everything resting on a closing that does not hold.
 - What survives an exchange of sides? Already shown: gold is what does not.
-- What does a loop, a place closing onto itself, do? The model allows it; no example has one yet.
+- What does a loop, a place closing onto itself, do? Join a side with its closing and see; no example has one yet.

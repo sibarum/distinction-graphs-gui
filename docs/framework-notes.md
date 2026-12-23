@@ -64,6 +64,10 @@ Upstream: `Frames` ticks the clock a frame at a time, by default. And call that 
 so the next ordinary launch opened that way. An agent checking the smallest window changes what the person sees
 tomorrow, and nothing says so. Here the settings folder was deleted by hand afterwards.
 
+There is a way round it: `-D<name>.home=<folder>` moves everything the application keeps (`AppHome.of`), and the scripts in
+`checks/` and `ViewTest` use it. The ottermate guide and the template's own test should too: the template's headless
+tree reads the person's real settings, and an application that keeps anything there would write to it from a test.
+
 Upstream: a background run, or a view set over the automation socket, reads the settings and does not write them.
 
 ## FN-4 · A drag that is followed and then kept is two flows 🔬
@@ -105,3 +109,30 @@ design it from.
   `distinction-graphs-gui`, though the generator was given `--title "Distinction Graphs"`. Set by hand, as in Vexplore.
 - **An editor to remove.** Its files had to go first, 34 of them with their tests. `--modules` chooses what to add; no way was found to ask for an
   empty window with one component, one flow and one test.
+
+## FN-8 · Undo of what a component holds has two owners 🔬
+
+The state is the explorer's, so its past is too. But Ctrl+Z belongs to the window's `History`, and a focused field claims it
+above any `GLOBAL` chord, so a component that keeps its own past is never asked while a field has the keyboard, which
+here is nearly always.
+
+`View.remember` puts an entry in the window's history for each change, which sends "undo" to the explorer when undone. To
+do that from a state topic, where several changes may arrive as one, the board carries a count of changes made and an
+era that changes when the past is forgotten. Some 40 lines, and easy to get subtly wrong: an entry too many is an undo
+that does nothing.
+
+Upstream: a ledger that keeps its past (`b.undoable(step)`), announced to the window's history by the framework. It knows
+each commit already. Every application with a document in a component needs this.
+
+## FN-9 · The way out that an automation error names does not work 🔬
+
+With a question open, a click on the main window answers `answer that first (window Remove this graph?)`. That command
+answers `no window 'Remove this graph?'`: the name is `Remove-this-graph?`, which only `windows` says.
+
+Upstream: name the window in the message as `window` takes it (`Windows.java`, `blockedBy`), or have `window` take either.
+
+## FN-10 · A flow has one address for each trigger 💡
+
+`Flow.on(Button.Pressed.class, UNDO, REDO)` is refused: one address, or a family. Naming the two `history.undo` and
+`history.redo` and starting on `main.history.*` is better anyway, and the same idea (`main.do.*`) made one flow of every
+command. The message said what was wrong; it could add "or a family, `main.history.*`".
