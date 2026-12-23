@@ -31,6 +31,114 @@ reasons and the full method.
 
 ## Milestones
 
+## Milestone 3, *Use one* · 2026-12-23
+
+5 findings (FN-11 to FN-15), three of them written down only now (FN-13 to FN-15). One is architectural (FN-11). FN-1 was
+met once more. FN-2 and most of FN-7 were fixed upstream, and FN-2's workaround here is gone.
+
+It was not planned. The person used what milestone 2 had made, clicked a few things to see what they did, and had a
+mess. So: careless clicks do no harm, what is given looks different from what is computed, and it all fits a laptop.
+Beside it, in a session of its own, the solver learned to follow loops. `Reveal` and `Controls` came with that; both are
+tested, and neither is in the window yet.
+
+### The shapes
+
+| | The promise | What happened | How it looked |
+| --- | --- | --- | --- |
+| **A flow owns what it started** | RESTART cuts the run before it (FN-1) | the glimpse numbers its motions too | the same guard, now in two places |
+| **What is slow is a job** | a job answers when it is done (FN-11) | two saves may land the wrong way round | nothing, until the older graph is what was kept |
+| **What is on screen can be asked about** | the tree and `Cuts` see the window (FN-15) | they see nodes, not what a picture shows | a value nobody can read but the person |
+| **The part is in the box** | widgets for what every application has (FN-12, FN-14) | a safe write and a folding panel, each by hand | code here that says nothing about graphs |
+| **The documents are the documentation** | read them instead of guessing (FN-13) | the code moved on, and the page did not | a confident wrong answer |
+
+### What would stop each
+
+1. **A run holds its steps' work** (milestone 1, number 1). Folding wants the same guard for its own reason: it is `MANY`,
+   so two runs may move one panel.
+2. **Jobs in order for each key.** `Keeping`, `Keep` and `Kept` then go.
+3. **A picture that says what it shows**, to the tree and to a test.
+4. **A side panel that folds, and one safe write**, beside `Rail` and `AppHome`.
+5. **A page that states a limit names the test that holds it.** Then the code cannot change without the page.
+
+### The Flow API, a third time
+
+Five flows were added: the first moves on a new graph, giving a value there, the glimpse of the other way, folding, and
+fitting the window. None needed one of the others changed, and showing is still one flow. The hover was the hard one: it
+starts, stops and starts again as the pointer crosses cards, and `RESTART` said all of that but FN-1.
+
+### My own mistakes
+
+- **Had the emphasis backwards, and photographed it many times.** Computed cards glowed; given ones, the person's own,
+  looked disabled. Every contrast test passed, since each colour was readable. I had checked that the two could be told
+  apart, never which of them looked alive. The person saw it at once. Rule: of any two states, say which one should be
+  looked at first, then look. `LookTest` now holds a computed card's edge to be quieter than a given card.
+- **Believed tests that had run on the old code.** A scripted edit went nowhere, because the tool it needed is not on this
+  machine, and the tests passed. Later scripts skipped blocks without a word, or dropped a line. Rule: read the diff
+  before believing a run.
+- **Told the person a window can be dragged below its minimum.** The page said so and the code did not. Rule: for what the
+  framework refuses or allows, the source is the answer and the page is a hint.
+- **Offered an exception where the rule already had its answer.** The hover looked forbidden, so I proposed a line to allow
+  it. The person saw that `Unclip`'s reasons covered it, and then found the better rule: the window changes only with
+  express intent. Rule: ask what a rule protects before asking to be let off it.
+- **Did not write findings down when I met them.** FN-13 to FN-15 are from memory, checked against the source afterwards.
+  That is the one thing the top of that file asks for.
+- **Wrote a check that ran ahead of the application.** `checks/build.txt` clicked before a dialog was there. Rule: `await`
+  what the next line needs.
+
+### What to keep exactly as it is
+
+- **Somebody using it, between milestones.** Most of this came from a few minutes of careless clicking and two remarks
+  about colour. No test was going to say any of it.
+- **What was placed by hand stays there.** Tidying moves everything else. It is why a graph that arranges itself does not
+  feel as if it is being taken away.
+- **The warnings that say no early.** The layout warning named a row 3 pixels too narrow. The stack check would not start an
+  application whose two modules were built from different sources, which is what running without `compile` does.
+- **`Strokes`, `Folds` and `Clear` in `-core`.** The digits, the folding rule and the tidying are functions, tested with no
+  window. What was left for the window was motion and looks, which is where the pictures were needed.
+
+## Milestone 2, *Build one* · 2026-12-23
+
+3 findings (FN-8 to FN-10), and FN-3 found to have a way round it. One is architectural (FN-8).
+
+### The shapes
+
+| | The promise | What happened | How it looked |
+| --- | --- | --- | --- |
+| **State in a component, undo in the window** | the logic lane owns what is true (FN-8) | the window owns Ctrl+Z | an application with two pasts, kept in step by counting |
+| **A test touches nothing of the person's** | the tree is built headless and whole (FN-3) | whole includes their home folder | nothing at all, until an application keeps something there |
+
+### What would stop each
+
+1. **A ledger that can be undone**, and a window history that knows of it.
+2. **A headless tree with a home of its own**, unless a test asks for the real one.
+
+### The Flow API, again
+
+Twelve things a person can now ask of a graph, each a button and most a chord, are one flow of thirteen branches. A
+new one is an `Intent.Command`, a step and a line in the flow; forgetting the line is the one mistake left, since a decided
+message no branch takes ends the run without a word. The question before a graph is lost is the same flow, held
+for the person: `holdForPerson` in the step that asks, `resume` when the answer comes. Starting is a flow too, so the
+explorer no longer hears the window open.
+
+What was missing in milestone 1 was not missed here: nothing new had to be split or worked around for latency.
+
+### My own mistakes
+
+- **Put what is new in the nearest gap, and tested that no card covers another.** It passed, and the first picture had
+  the joint on top of a card: the test asked about what I had thought of. Placement now counts joints, wires and
+  crossings, and the test asks whether what is built can be seen.
+- **Let a copy keep its example's description.** "Both sides are given, so both closings follow" over a graph where
+  they do not. Words that describe a thing go stale when the thing can change.
+- **Waited for "four cards" when four were on their way out.** The test then said the app did not animate, and it did.
+  Wait for the thing itself, by its name.
+
+### What to keep exactly as it is
+
+- **`@Withers` and declared steps.** The explorer went from 8 steps to 19 and from 6 things known to 13, and no step
+  that existed had to be rewritten for its state's new shape alone.
+- **`-D<name>.home`.** One property, and every check has a world of its own. It also let two run side by side.
+- **`Settings`, `AppHome` and jobs with failures in the reply.** Saving took thought about order, and no debugging.
+
 ## Milestone 1, *See one* · 2026-12-23
 
 7 findings (FN-1 to FN-7), two of them architectural (FN-1, FN-4), both about where a flow's steps run.
@@ -83,46 +191,3 @@ about animation, and a hurried person ends at the last thing they asked. The tem
 - **`ottermate --launch`.** The whole main path in the real window, launched, driven and stopped, in about 11 seconds.
   That is fast enough to look after every change, so it was.
 - **Roles.** The light look was never thought about until it was photographed, and it was right.
-
-## Milestone 2, *Build one* · 2026-12-23
-
-3 findings (FN-8 to FN-10), and FN-3 found to have a way round it. One is architectural (FN-8).
-
-### The shapes
-
-| | The promise | What happened | How it looked |
-| --- | --- | --- | --- |
-| **State in a component, undo in the window** | the logic lane owns what is true (FN-8) | the window owns Ctrl+Z | an application with two pasts, kept in step by counting |
-| **A test touches nothing of the person's** | the tree is built headless and whole (FN-3) | whole includes their home folder | nothing at all, until an application keeps something there |
-
-### What would stop each
-
-1. **A ledger that can be undone**, and a window history that knows of it.
-2. **A headless tree with a home of its own**, unless a test asks for the real one.
-
-### The Flow API, again
-
-Twelve things a person can now ask of a graph, each a button and most a chord, are one flow of thirteen branches. A
-new one is an `Intent.Command`, a step and a line in the flow; forgetting the line is the one mistake left, since a decided
-message no branch takes ends the run without a word. The question before a graph is lost is the same flow, held
-for the person: `holdForPerson` in the step that asks, `resume` when the answer comes. Starting is a flow too, so the
-explorer no longer hears the window open.
-
-What was missing in milestone 1 was not missed here: nothing new had to be split or worked around for latency.
-
-### My own mistakes
-
-- **Put what is new in the nearest gap, and tested that no card covers another.** It passed, and the first picture had
-  the joint on top of a card: the test asked about what I had thought of. Placement now counts joints, wires and
-  crossings, and the test asks whether what is built can be seen.
-- **Let a copy keep its example's description.** "Both sides are given, so both closings follow" over a graph where
-  they do not. Words that describe a thing go stale when the thing can change.
-- **Waited for "four cards" when four were on their way out.** The test then said the app did not animate, and it did.
-  Wait for the thing itself, by its name.
-
-### What to keep exactly as it is
-
-- **`@Withers` and declared steps.** The explorer went from 8 steps to 19 and from 6 things known to 13, and no step
-  that existed had to be rewritten for its state's new shape alone.
-- **`-D<name>.home`.** One property, and every check has a world of its own. It also let two run side by side.
-- **`Settings`, `AppHome` and jobs with failures in the reply.** Saving took thought about order, and no debugging.

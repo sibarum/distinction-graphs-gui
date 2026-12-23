@@ -5,7 +5,7 @@ Work on **Distinction Graphs** that is known about and not done, most wanted fir
 
 Keep an entry short enough that it does not need editing, and delete it when it is done rather than ticking it.
 
-## P1: next (milestone 3, *See a large one*)
+## P1: next (milestone 4, *See a large one*)
 
 - [ ] Pan and zoom the canvas on its own; the window's zoom is all there is, and some 15 places fill it.
 - [ ] Fold part of a graph into one card, showing only its open places (a perspective).

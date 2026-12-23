@@ -25,16 +25,19 @@ picking to see what a value rests on, dragging, laying out.
 **2. Build one.** *Done.* Open a place into a pair, close two places, join two into
 one and part them, name, remove, undo. Kept as they change, and there next time.
 
-**3. See a large one.** Pan and zoom the canvas, fold a part of a graph into one card (a perspective: only its open
+**3. Use one.** *Done.* Careless clicks do no harm: it tidies itself, and loose ends go in one step. Given stands out from
+computed. The panels fold, and it fits a laptop. The solver follows loops.
+
+**4. See a large one.** Pan and zoom the canvas, fold a part of a graph into one card (a perspective: only its open
 places show), find a place by name. A layout that keeps wires from crossing.
 
-**4. Watch it happen.** Play a reading move by move, a value travelling along its wire, forwards and back. This is
+**5. Watch it happen.** Play a reading move by move, a value travelling along its wire, forwards and back. This is
 where the round of each move, which the solver already records, becomes visible.
 
-**5. Bring real ones in.** Read graphs from `cott-ledger` or from what the Lean checks, so what is drawn is what was
+**6. Bring real ones in.** Read graphs from `cott-ledger` or from what the Lean checks, so what is drawn is what was
 proved. First settle a file form both can write.
 
-**6. Ship it.** A native image, its own icon, an installer, third-party notices, and the version leaves `0-SNAPSHOT`.
+**7. Ship it.** A native image, its own icon, an installer, third-party notices, and the version leaves `0-SNAPSHOT`.
 
 ## Questions this should help answer
 
@@ -42,4 +45,4 @@ They are `cott-lean`'s (`Distinctions/docs/hypotheses.md`), and each is a reason
 
 - Does a contradiction reach only what relied on it? Mark everything resting on a closing that does not hold.
 - What survives an exchange of sides? Already shown: gold is what does not.
-- What does a loop, a place closing onto itself, do? Join a side with its closing and see; no example has one yet.
+- What does a loop, a place closing onto itself, do? The solver follows one now (`x + x = x` is 0); no example shows it yet.

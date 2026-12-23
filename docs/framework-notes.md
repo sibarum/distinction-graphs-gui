@@ -157,3 +157,31 @@ Write beside, then swap, so that a crash leaves the old file or the new one. `Wr
 `TextFile` does it for the editor, and `Settings` does it inside the runtime where nobody can call it.
 
 Upstream: one helper beside `AppHome`, used by all three.
+
+## FN-13 · `scrolling.md` says nothing keeps a window above its minimum, and something does 🔬
+
+Its §2 says "Nothing stops it": `Gui.minSize` is a floor for the layout only, so a window can be dragged below it.
+`Gui` now hands that minimum to the window as its own (`metrics.minWidthPx()`, beside the title bar's), so it cannot.
+The page was believed, and a plan was drawn up around it. Written down late, at the end of milestone 3.
+
+What the page should say instead: the minimum is in em, so it grows with zoom. At 64 em and three steps in it was wider
+than a laptop's screen, and the whole window scrolled. Here the minimum is 53 em and zoom stops two steps in.
+
+Upstream: correct the page, and warn when the minimum, at this zoom, is larger than the screen.
+
+## FN-14 · A side panel that folds is written by hand 🔬
+
+`Rail` puts a panel away, but it is for choosing between tools, and `SplitPane` does not fold. So `Side` keeps what is
+in the panel at its width while the panel narrows (or its words wrap again on the way), keeps the button where the
+pointer is, draws the inside at nothing for a moment before hiding it, and `Folds` says which panel gives way when there
+is room for one. Every application with a list and an inspector wants the same. Written down late, as FN-13.
+
+Upstream: the panel as a widget, and the rule for want of room with it.
+
+## FN-15 · Nothing can see what is in a picture 🔬
+
+A computed value is drawn (`Tube`, a `Sketch`), so no text node holds it. `Cuts` cannot say whether it changed in one
+frame, and `ottermate tree` shows the card's name and not what the tube reads. `Canvas.reads()` and `written()` exist
+so that `ViewTest` can ask. FN-6 had the same trouble with wires. Written down late, as FN-13.
+
+Upstream: let a picture say in words what it shows, for the tree and for a test.
