@@ -1,0 +1,50 @@
+# The main path: pick, let go, give, exchange, drag, refuse, tidy. Run it from the repository's folder:
+#   ottermate --script checks/explore.txt --launch mvn.cmd compile exec:exec -Dautomation=0
+await graph.name Foundation
+settle
+
+# A distinction read one way, then the other: 3 and 4 close to 7; let 4 go and give 10, and it is completed instead.
+click example.closing
+await graph.name Closing a pair
+settle
+await status.summary 2 given, 2 computed
+click place.closing-1
+await picked b
+click picked.let-go
+await status.summary 1 given, 3 open
+click place.closing-2
+await picked sum
+type 10
+key ENTER
+await status.summary 2 given, 2 computed
+click place.closing-1
+await picked.steps completing: sum - a
+
+# What is not a value is refused, and says so.
+click place.closing-0
+await picked a
+type nonsense
+key ENTER
+await status.message is not a value here
+key ESCAPE
+await picked Nothing picked
+
+# An opened pair, exchanged by the button and back by the chord.
+click example.golden
+await graph.name Golden pair
+settle
+click place.golden-5
+await picked.steps (3 + √5)/2
+click picked.exchange
+await picked.steps (3 - √5)/2
+key CTRL+E
+await picked.steps (3 + √5)/2
+
+# A drag is the canvas's own message: the explorer hears of it once, when it ends.
+hear Dropped
+drag place.golden-2 by 0,90
+await heard Dropped golden-2
+settle
+click tidy
+await status.message Laid out afresh
+settle

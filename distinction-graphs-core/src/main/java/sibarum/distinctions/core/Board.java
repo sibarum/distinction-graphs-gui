@@ -1,0 +1,215 @@
+package sibarum.distinctions.core;
+
+import dev.vexelray.runtime.api.TopicKind;
+import sibarum.atchung.Topic;
+import sibarum.distinctions.core.graph.Distinction;
+import sibarum.distinctions.core.graph.Finding;
+import sibarum.distinctions.core.graph.Graph;
+import sibarum.distinctions.core.graph.Move;
+import sibarum.distinctions.core.graph.Op;
+import sibarum.distinctions.core.graph.Solution;
+import sibarum.distinctions.core.graph.Value;
+
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashSet;
+import java.util.List;
+import java.util.OptionalInt;
+import java.util.Set;
+
+/**
+ * What the view shows: a graph, how it reads, and what is picked. The questions a view asks of these are answered here,
+ * where a test needs no window.
+ *
+ * @param example the key of the example this is
+ * @param about   what the graph is, in a sentence or two
+ * @param message the last thing said about what the person did, or empty
+ * @param alert   whether {@code message} is a refusal
+ */
+public record Board(String example, String name, String about, Graph graph, Solution solution, Picked picked,
+                    String message, boolean alert) {
+
+    /** Everything, every time, so only the newest matters. */
+    @TopicKind(TopicKind.Kind.STATE)
+    public static final Topic<Board> TOPIC = Topic.state(Board.class);
+
+    /** How a place stands: where its value comes from, and whether it is settled. */
+    public enum Standing {
+        /** The person specified it. */
+        GIVEN("given"),
+        /** The graph says it, and it could be nothing else. */
+        COMPUTED("computed"),
+        /** The graph says it, and it changes when a pair is exchanged. */
+        EITHER("either way"),
+        /** Nothing says what it is. */
+        OPEN("open");
+
+        private final String word;
+
+        Standing(String word) {
+            this.word = word;
+        }
+
+        public String word() {
+            return word;
+        }
+    }
+
+    /** What a wire joins a distinction to: a side, or one of what it closes to. */
+    public enum Leg { SIDE, PLUS, TIMES }
+
+    /** Which way a value went along a wire. */
+    public enum Way {
+        /** From the distinction to the place: the place was computed here. */
+        OUT,
+        /** From the place to the distinction: something was computed here from it. */
+        IN,
+        /** Neither. */
+        STILL
+    }
+
+    /** One wire. A place named twice by a distinction has two. */
+    public record Wire(int distinction, int place, Leg leg, Way way) {
+    }
+
+    public Standing standing(int place) {
+        Finding f = solution.found().get(place);
+        return f == null ? Standing.OPEN : f.move() == Move.GIVEN ? Standing.GIVEN
+                : solution.varying().contains(place) ? Standing.EITHER : Standing.COMPUTED;
+    }
+
+    /** Whether something said about {@code place} does not hold. */
+    public boolean clashes(int place) {
+        return solution.clashes().stream()
+                .anyMatch(c -> graph.distinction(c.distinction()).closing(c.op()).orElse(-1) == place);
+    }
+
+    public boolean clashesAt(int distinction) {
+        return solution.clashes().stream().anyMatch(c -> c.distinction() == distinction);
+    }
+
+    /** Every wire, a distinction's sides first. */
+    public List<Wire> wires() {
+        List<Wire> out = new ArrayList<>();
+        for (Distinction d : graph.distinctions()) {
+            out.add(wire(d, d.a(), Leg.SIDE));
+            out.add(wire(d, d.b(), Leg.SIDE));
+            d.sum().ifPresent(p -> out.add(wire(d, p, Leg.PLUS)));
+            d.product().ifPresent(p -> out.add(wire(d, p, Leg.TIMES)));
+        }
+        return out;
+    }
+
+    private Wire wire(Distinction d, int place, Leg leg) {
+        Finding f = solution.found().get(place);
+        if (f != null && f.distinction() == d.id() && came(f, leg)) {
+            return new Wire(d.id(), place, leg, Way.OUT);
+        }
+        boolean used = solution.found().values().stream().anyMatch(g -> g.distinction() == d.id()
+                && g.from().contains(place) && went(g, leg));
+        return new Wire(d.id(), place, leg, used ? Way.IN : Way.STILL);
+    }
+
+    /** Whether {@code f}, found at its distinction, came out by {@code leg}: a closing by its own, a side by a side. */
+    private static boolean came(Finding f, Leg leg) {
+        return f.move() == Move.CLOSE ? leg == by(f.op().orElseThrow()) : leg == Leg.SIDE;
+    }
+
+    /** Whether {@code f}'s reading went in by {@code leg}. */
+    private static boolean went(Finding f, Leg leg) {
+        return leg == Leg.SIDE ? f.move() != Move.OPEN
+                : f.move() != Move.CLOSE && f.op().map(op -> leg == by(op)).orElse(true);
+    }
+
+    private static Leg by(Op op) {
+        return op == Op.PLUS ? Leg.PLUS : Leg.TIMES;
+    }
+
+    /**
+     * The places the pick is about: a place and all it rests on, or a distinction's own; empty when nothing is picked.
+     * A place whose value does not hold is about what says so too, which it does not rest on.
+     */
+    public Set<Integer> litPlaces() {
+        if (picked.isPlace()) {
+            Set<Integer> out = new HashSet<>(solution.restsOn(picked.id()));
+            out.add(picked.id());
+            for (int d : against()) {
+                for (int side : List.of(graph.distinction(d).a(), graph.distinction(d).b())) {
+                    out.add(side);
+                    out.addAll(solution.restsOn(side));
+                }
+            }
+            return out;
+        }
+        return picked.isDistinction() ? graph.distinction(picked.id()).places() : Set.of();
+    }
+
+    /** The distinctions whose sides do not close to the picked place's value. */
+    private Set<Integer> against() {
+        Set<Integer> out = new HashSet<>();
+        for (Solution.Clash c : solution.clashes()) {
+            if (picked.isPlace() && graph.distinction(c.distinction()).closing(c.op()).orElse(-1) == picked.id()) {
+                out.add(c.distinction());
+            }
+        }
+        return out;
+    }
+
+    /** The distinctions the pick is about: every one a value was read through on the way to it. */
+    public Set<Integer> litDistinctions() {
+        Set<Integer> out = against();
+        if (picked.isDistinction()) {
+            out.add(picked.id());
+        } else {
+            for (int place : litPlaces()) {
+                Finding f = solution.found().get(place);
+                if (f != null && f.distinction() >= 0) {
+                    out.add(f.distinction());
+                }
+            }
+        }
+        return out;
+    }
+
+    /** Whether the pick is about {@code w}: always for a picked distinction's own, else only where a value went. */
+    public boolean lit(Wire w) {
+        return litDistinctions().contains(w.distinction()) && (picked.isDistinction() || against().contains(w.distinction())
+                || w.way() != Way.STILL && litPlaces().contains(w.place()));
+    }
+
+    /** The opened pair the pick is about, whose sides can be exchanged; empty when there is none. */
+    public OptionalInt exchangeable() {
+        int d = -1;
+        if (picked.isDistinction()) {
+            d = picked.id();
+        } else if (picked.isPlace()) {
+            // The nearest one: this place's own, else the deepest of those it rests on.
+            d = litPlaces().stream().map(p -> solution.found().get(p))
+                    .filter(f -> f != null && f.move() == Move.OPEN && solution.choices().contains(f.distinction()))
+                    .max(Comparator.comparingInt(Finding::round)).map(Finding::distinction).orElse(-1);
+        }
+        return solution.choices().contains(d) ? OptionalInt.of(d) : OptionalInt.empty();
+    }
+
+    /** The value at {@code place} as it is written, {@code ?} when it is open. */
+    public String value(int place) {
+        return solution.value(place).map(Value::toString).orElse("?");
+    }
+
+    /** Everything about the graph in one line. */
+    public String summary() {
+        int[] n = new int[Standing.values().length];
+        graph.places().forEach(p -> n[standing(p.id()).ordinal()]++);
+        List<String> parts = new ArrayList<>();
+        for (Standing s : Standing.values()) {
+            if (n[s.ordinal()] > 0) {
+                parts.add(n[s.ordinal()] + " " + s.word());
+            }
+        }
+        int clashes = solution.clashes().size();
+        if (clashes > 0) {
+            parts.add(clashes + (clashes == 1 ? " closing does not hold" : " closings do not hold"));
+        }
+        return String.join(", ", parts);
+    }
+}
