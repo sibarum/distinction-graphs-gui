@@ -135,6 +135,15 @@ class ExplorerTest {
                 Optional.empty(), List.of(), new Board.Undoable(0, 0, 0, 0));
     }
 
+    /** The solver reads one distinction at a time, so open is what it did not reach, never that nothing settles it. */
+    @Test
+    void anOpenPlaceIsNotSaidToBeUnsettled() {
+        open("closing");
+        pick(1);
+        assertEquals("Open: no single move reaches this. The graph as a whole may still settle it, or rule it out.",
+                Explain.standing(tell(LET_GO, new LetGo())));
+    }
+
     @Test
     void whatDoesNotReadAsAValueChangesNothingAndSaysSo() {
         open("closing");

@@ -101,7 +101,7 @@ public record Board(Sheet sheet, Solution solution, Picked picked, String messag
         COMPUTED("computed"),
         /** The graph says it, and it changes when a pair is exchanged. */
         EITHER("either way"),
-        /** Nothing says what it is. */
+        /** No move reaches it. Several distinctions together may still settle it, or leave nothing it could be. */
         OPEN("open");
 
         private final String word;

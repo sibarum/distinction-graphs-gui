@@ -8,7 +8,8 @@ that settle it and it says the rest. Graphs of them, with places shared, are the
 computed, amber is computed but depends on which side of an opened pair is which, and dark glass with nothing on it is open; an arrow is the way each value went. Pick anything to see
 only what it rests on, and how it was reached. Every value is exact.
 
-[docs/plan.md](docs/plan.md) is where it is going, and [docs/TODO.md](docs/TODO.md) what is next.
+[docs/plan.md](docs/plan.md) is where it is going, [docs/TODO.md](docs/TODO.md) what is next, and
+[docs/edge-cases.md](docs/edge-cases.md) the graphs meant to break it.
 
 ## Run it
 
@@ -136,7 +137,8 @@ Those are the defaults. **Key bindings** in the application's menu lists every c
 keys. A new command goes in `View`'s constructor, under an id that stays the same once it has shipped.
 
 What it does not do: a value that needs two different roots at once (`√2 + √3`) is left open and said to be beyond this
-reading, never rounded.
+reading, never rounded. And a loop is followed with one unknown, so what needs two at once (`x + y = x × y`)
+is left open too.
 
 ## How it is put together
 
@@ -152,6 +154,9 @@ once). They talk by messages, and what the person does is a **flow**. Read these
 | `graph/Graph.java`, `Place.java`, `Distinction.java`, `Op.java` | the graph: places, and the distinctions that name them. Two distinctions are connected exactly when they name one place. |
 | `graph/Build.java`, `graph/Spots.java`, `graph/Clear.java` | **changing a graph**: open, close, join, part, remove, each a function from one graph to the next; and where what is new goes, and what makes way for it. |
 | `graph/Solver.java` | **what a graph says**: closing, completing and opening until nothing more follows, trying both ways round for each opened pair. A pure function, giving a `Solution`: each value with its reason (`Finding`), the choices, the clashes. |
+| `graph/Loops.java`, `graph/Ratio.java` | **what no single move reaches**: one open place is carried round as an unknown, and where it comes home says what it is, or that nothing fits. |
+| `graph/Reveal.java` | **what a paradox is missing**: where two values meet at one place, the distinction between them, drawn and completed, until every closing holds. Not shown in the window yet. |
+| `graph/Controls.java` | **what a graph leaves to turn**: the places that can be moved, what follows each, and how each one steps. Found by asking the solver. Not shown in the window yet. |
 | `Board.java`, `Explain.java` | what the view shows, and the questions it asks of it: how a place stands, which way a wire goes, what the pick rests on, and the words for it. |
 | `Explorer.java` | **the controller**: what is open, given, exchanged and picked, as declared steps on one immutable state. Every step ends by sending the whole `Board`. |
 | `BoardMessages.java` | the messages: what a flow asks of the explorer, and the layout job's request and reply. |

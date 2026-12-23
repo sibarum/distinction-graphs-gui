@@ -9,5 +9,7 @@ public enum Move {
     /** A closing and one side are known, so the other side is. */
     COMPLETE,
     /** Both closings are known, so the pair is, but not which side is which. */
-    OPEN
+    OPEN,
+    /** A loop leaves it nothing else to be, though no single move reaches it ({@link Loops}). */
+    LOOP
 }

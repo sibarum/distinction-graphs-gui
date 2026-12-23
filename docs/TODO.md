@@ -22,6 +22,9 @@ Keep an entry short enough that it does not need editing, and delete it when it 
 - [ ] Values can grow without limit along a chain of products, and are worked out in the explorer's step. Say so past a size.
 
 - [ ] Mark what relied on a closing that does not hold, not only the closing.
+- [ ] Give each graph the controls it asks for (`Controls`): a switch, a slider, a dial. Then a floor of values to stand on.
+- [ ] Show what `Reveal` draws in the window, told apart from what the person drew, and let them choose the door.
+- [ ] Follow a loop with two unknowns (`x + y = x × y`), and one that needs a cube root.
 - [ ] Examples with a loop (a place that is a side of what it closes to) and with a value beyond this reading.
 - [ ] Remember which side panels the person folded, from one run to the next.
 - [ ] The canvas's own zoom and pan: at the smallest window the cards nearly touch.
