@@ -45,4 +45,4 @@ They are `cott-lean`'s (`Distinctions/docs/hypotheses.md`), and each is a reason
 
 - Does a contradiction reach only what relied on it? Mark everything resting on a closing that does not hold.
 - What survives an exchange of sides? Already shown: gold is what does not.
-- What does a loop, a place closing onto itself, do? The solver follows one now (`x + x = x` is 0); no example shows it yet.
+- What does a loop, a place closing onto itself, do? The solver follows one now (`x + x = x` is 0), and *The liar* is an example of one.

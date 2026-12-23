@@ -224,6 +224,25 @@ class ExplorerTest {
         }
     }
 
+    /** The four from cott-lean's Logs, Spiral, Grids and Loops: what their words claim, value by value. */
+    @Test
+    void theExamplesFromTheLeanSayWhatItProves() {
+        assertEquals(List.of("2", "4", "8", "1", "2", "3"), values("logarithm"));
+        pick(0);
+        assertEquals(List.of("3", "9", "27", "1", "2", "3"), values(tell(GIVE, new Give("3"))));
+        assertEquals(List.of("i", "-i", "0", "1", "1 + i", "2i", "-4", "16"), values("turn"));
+        assertEquals(List.of("1", "3", "2", "-1", "-3", "-2"), values("hexagon"));
+        assertEquals(List.of("1/2", "1", "1/2", "0"), values("liar"));
+    }
+
+    private List<String> values(String example) {
+        return values(open(example));
+    }
+
+    private static List<String> values(Board b) {
+        return b.graph().places().stream().map(p -> b.value(p.id())).toList();
+    }
+
     @Test
     void aLayoutForAnExampleNoLongerOpenIsDropped() {
         open("closing");

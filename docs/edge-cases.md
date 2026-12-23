@@ -9,8 +9,8 @@ it, and then every closing holds. It covers 12, 13, 15 to 17, 19 and 20 below. T
 `Loops`: `x + 1` and `x` differ by 1 whatever `x` is, so 4 and 5 are missing a distinction too, and once it is drawn `x` can
 be anything.
 
-*Today* is what `Solver` did on 2026-12-23, before either was written. Since then 1, 2, 6, 9, 10, 18 and 25 are settled, and 4
-and 5 say what they are off by. 11 is still open. `Reveal` is not shown in the window.
+*Today* is what `Solver` did on 2026-12-23, before either was written. Since then 1, 2, 6, 9, 10, 18 and 25 are settled, and so is
+19 while `x`, `y` and `w` are open: no signs fit, and `i, -i, i` does. 4 and 5 say what they are off by. 11 is still open. `Reveal` is not shown in the window.
 
 ## A candidate rule
 

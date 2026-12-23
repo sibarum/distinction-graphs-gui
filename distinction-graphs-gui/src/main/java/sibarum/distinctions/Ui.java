@@ -99,20 +99,24 @@ final class Ui {
         gui.landmark(Landmarks.STATUS_MESSAGE, status.slot(Landmarks.STATUS_MESSAGE));
 
         // ---------------------------------------------------------------- the left: what to look at, and a key
-        Node list = gui.column().width(Length.FILL).gap(Length.rem(.2f)).alignItems(AlignItems.STRETCH);
+        Node list = gui.column().width(Length.FILL).alignItems(AlignItems.STRETCH);
         for (Examples.Example e : Examples.ALL) {
             list.append(graph(e.key(), e.name()));
         }
         Node key = gui.column().width(Length.FILL).gap(Length.rem(.3f)).alignItems(AlignItems.STRETCH);
+        Node pairs = gui.row().width(Length.FILL);   // two columns, for the room the examples want
+        Node[] columns = {gui.column().width(Length.grow(1.045f)).gap(Length.rem(.3f)),
+                gui.column().width(Length.grow(1)).gap(Length.rem(.3f))};
         for (Standing s : Standing.values()) {
-            key.append(gui.row().gap(Length.rem(.55f)).alignItems(AlignItems.CENTER).children(
-                    gui.row().size(Length.rem(1.3f), Length.rem(.85f)).corner(Length.rem(.2f))
+            columns[s.ordinal() % 2].append(gui.row().gap(Length.rem(.35f)).alignItems(AlignItems.CENTER).children(
+                    gui.row().size(Length.rem(1), Length.rem(.85f)).corner(Length.rem(.2f))
                             .justify(Justify.CENTER).alignItems(AlignItems.CENTER).scroll(false, false)
                             .background(Canvas.fill(s))
                             .border(Length.dp(1.5f), Canvas.tone(s))
                             .children(gui.box().size(Length.rem(.4f), Length.rem(.14f)).background(Canvas.ink(s))),
                     note(s.word())));
         }
+        key.append(pairs.children(columns));
         key.append(note("An arrow is the way a value went; a plain wire only had to agree. ⇄ may be exchanged.")
                 .width(Length.FILL).wordWrap(true));
         Node yours = gui.column().width(Length.FILL).gap(Length.rem(.2f)).alignItems(AlignItems.STRETCH);

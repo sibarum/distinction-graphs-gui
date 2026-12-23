@@ -25,7 +25,7 @@ Keep an entry short enough that it does not need editing, and delete it when it 
 - [ ] Give each graph the controls it asks for (`Controls`): a switch, a slider, a dial. Then a floor of values to stand on.
 - [ ] Show what `Reveal` draws in the window, told apart from what the person drew, and let them choose the door.
 - [ ] Follow a loop with two unknowns (`x + y = x × y`), and one that needs a cube root.
-- [ ] Examples with a loop (a place that is a side of what it closes to) and with a value beyond this reading.
+- [ ] An example with a value beyond this reading, and the hexagon by × beside the one by +.
 - [ ] Remember which side panels the person folded, from one run to the next.
 - [ ] The canvas's own zoom and pan: at the smallest window the cards nearly touch.
 - [ ] Type a value on the card itself, rather than in the panel.
