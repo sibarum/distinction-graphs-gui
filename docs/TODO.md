@@ -9,7 +9,7 @@ Keep an entry short enough that it does not need editing, and delete it when it 
 
 - [ ] Pan and zoom the canvas on its own; the window's zoom is all there is, and some 15 places fill it.
 - [ ] Fold part of a graph into one card, showing only its open places (a perspective).
-- [ ] Lay out with fewer wires crossing. `Spots`, which places what is new, already counts crossings; `Arrange` does not.
+- [ ] Past some 16 places the canvas is full: wires cross whatever `Clear` does, and it moves much for little. Room comes first.
 - [ ] Agree the file form with `cott-ledger` and the Lean, before many graphs are kept in this one (`GraphFile`).
 
 ## P2: then
@@ -18,11 +18,14 @@ Keep an entry short enough that it does not need editing, and delete it when it 
 - [ ] Say in the middle of the canvas that another place is wanted, not only at the right and in the status line.
 - [ ] Export a graph and import one; a second window of it. Today a file is copied into the `graphs` folder by hand.
 - [ ] A graph with nothing kept of its past: undo starts afresh when it is opened again.
-- [ ] `Spots` is worked out in the explorer's step: under 0.3 s at 49 places, and growing. A job, if graphs get larger.
+- [ ] `Spots` and `Clear` are worked out in the explorer's step: 0.2 s at 46 places, `Clear` capped, `Spots` growing. A job, if graphs get larger.
 - [ ] Values can grow without limit along a chain of products, and are worked out in the explorer's step. Say so past a size.
 
 - [ ] Mark what relied on a closing that does not hold, not only the closing.
 - [ ] Examples with a loop (a place that is a side of what it closes to) and with a value beyond this reading.
+- [ ] Remember which side panels the person folded, from one run to the next.
+- [ ] The canvas's own zoom and pan: at the smallest window the cards nearly touch.
+- [ ] Type a value on the card itself, rather than in the panel.
 - [ ] Play a reading move by move, from the round each `Finding` records.
 - [ ] Say in the picture why a wire has no arrow (it only had to agree), rather than only in the key.
 - [ ] Two different roots at once: a value with several roots, or a clearer way to say it is beyond this reading.

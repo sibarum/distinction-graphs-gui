@@ -23,10 +23,13 @@ import sibarum.distinctions.core.BoardMessages.Moved;
 import sibarum.distinctions.core.BoardMessages.Open;
 import sibarum.distinctions.core.BoardMessages.Pick;
 import sibarum.distinctions.core.KeepMessages.Recalled;
+import sibarum.distinctions.core.graph.Solver;
 
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
+import java.util.OptionalInt;
 import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -109,6 +112,27 @@ class ExplorerTest {
         assertEquals("7", b.value(1));
         assertEquals("21", b.value(3));
         assertEquals("GIVEN OPEN OPEN OPEN", standings(tell(GIVE, new Give(" "))));
+    }
+
+    /** Whatever is pointed at, everything that hangs on the same choice is said the other way, and nothing else. */
+    @Test
+    void theOtherWayIsWhatExchangingWouldSay() {
+        Sheet golden = Examples.of("golden").sheet();
+        Board b = board(golden);
+        Map<Integer, String> other = b.otherWay(Picked.place(5));
+        assertEquals("(3 - √5)/2", other.get(5));
+        assertEquals(b.solution().varying(), other.keySet());
+        int pair = b.solution().choices().iterator().next();
+        assertEquals(other, b.otherWay(Picked.distinction(pair)));
+        Board turned = board(golden.withExchanged(Set.of(pair)));
+        other.forEach((place, value) -> assertEquals(value, turned.value(place)));
+        assertEquals(Map.of(), b.otherWay(Picked.place(2)), "given");
+        assertEquals(Map.of(), b.otherWay(Picked.NOTHING));
+    }
+
+    private static Board board(Sheet s) {
+        return new Board(s, Solver.solve(s.graph(), s.exchanged()), Picked.NOTHING, "", false, OptionalInt.empty(),
+                Optional.empty(), List.of(), new Board.Undoable(0, 0, 0, 0));
     }
 
     @Test

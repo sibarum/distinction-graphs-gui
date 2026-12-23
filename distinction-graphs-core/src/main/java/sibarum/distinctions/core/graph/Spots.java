@@ -5,22 +5,22 @@ import java.util.Set;
 import java.util.function.IntFunction;
 
 /**
- * Where what is new goes, with what is there already left where the person has it: clear of every card, its joint and
- * wires clear of them too, crossing as little as can be, and near what it is connected to. Spots are fractions of the
- * canvas, taken to be {@link #WIDE} times as wide as tall.
+ * Where what is new goes: clear of every card, its joint and wires clear of them too, crossing as little as can be, and
+ * near what it is connected to. What is there already then makes way where it has to ({@link Clear}). Spots are
+ * fractions of the canvas, taken to be {@link #WIDE} times as wide as tall.
  */
 public final class Spots {
 
-    private static final double WIDE = 1.3;
+    static final double WIDE = 1.3;
     /** How far apart two cards' middles are, across or down, when neither is near the other. */
-    private static final double CARD_X = .2;
-    private static final double CARD_Y = .17;
+    static final double CARD_X = .215;
+    static final double CARD_Y = .17;
     /** The same for a card and a joint, and for a card and a wire. */
-    private static final double JOINT_X = .13;
-    private static final double JOINT_Y = .11;
-    private static final double WIRE_X = .09;
-    private static final double WIRE_Y = .055;
-    private static final double WIRE = .27;
+    static final double JOINT_X = .13;
+    static final double JOINT_Y = .11;
+    static final double WIRE_X = .09;
+    static final double WIRE_Y = .055;
+    static final double WIRE = .27;
     private static final int ACROSS = 24;
     private static final int DOWN = 20;
     private static final int PASSES = 4;
@@ -62,7 +62,22 @@ public final class Spots {
                 out = out.with(g.places().get(i).id(), p -> p.at(x, y));
             }
         }
-        return out;
+        return Clear.clear(out);
+    }
+
+    /** 1 when two things are in one spot, going to 0 where they are clear of each other. */
+    static double near(double dx, double dy, double w, double h) {
+        return Math.max(0, 1 - Math.max(Math.abs(dx) / w, Math.abs(dy) / h));
+    }
+
+    /** Whether the line from a to b crosses the one from c to d. */
+    static boolean crosses(double ax, double ay, double bx, double by, double cx, double cy, double dx, double dy) {
+        return side(ax, ay, bx, by, cx, cy) != side(ax, ay, bx, by, dx, dy)
+                && side(cx, cy, dx, dy, ax, ay) != side(cx, cy, dx, dy, bx, by);
+    }
+
+    private static boolean side(double ax, double ay, double bx, double by, double cx, double cy) {
+        return (bx - ax) * (cy - ay) > (by - ay) * (cx - ax);
     }
 
     /** The graph as numbers, and what is wrong with it as one. */
@@ -197,11 +212,6 @@ public final class Spots {
             return cost;
         }
 
-        /** 1 when two things are in one spot, going to 0 where they are clear of each other. */
-        private static double near(double dx, double dy, double w, double h) {
-            return Math.max(0, 1 - Math.max(Math.abs(dx) / w, Math.abs(dy) / h));
-        }
-
         /** What a wire from {@code joint} to place {@code p} costs by running over the card of place {@code j}. */
         private double through(double[] joint, int p, int j) {
             double most = 0;
@@ -214,12 +224,7 @@ public final class Spots {
         }
 
         private boolean crosses(double[] a, int p, double[] b, int q) {
-            return side(a[0], a[1], x[p], y[p], b[0], b[1]) != side(a[0], a[1], x[p], y[p], x[q], y[q])
-                    && side(b[0], b[1], x[q], y[q], a[0], a[1]) != side(b[0], b[1], x[q], y[q], x[p], y[p]);
-        }
-
-        private static boolean side(double ax, double ay, double bx, double by, double cx, double cy) {
-            return (bx - ax) * (cy - ay) > (by - ay) * (cx - ax);
+            return Spots.crosses(a[0], a[1], x[p], y[p], b[0], b[1], x[q], y[q]);
         }
     }
 }

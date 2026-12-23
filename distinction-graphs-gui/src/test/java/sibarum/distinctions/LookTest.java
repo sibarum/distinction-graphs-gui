@@ -88,9 +88,25 @@ class LookTest {
                 "emphasis has an answer in each look");
     }
 
+    /** What is written on a tube is a value, so it reads as primary text does, or nearly, on the glass it is on. */
+    @ParameterizedTest
+    @MethodSource("looks")
+    void whatIsOnATubeReadsAgainstTheGlass(Theme look) {
+        for (Role ink : new Role[] {Look.PHOSPHOR, Look.AMBER}) {
+            assertTrue(contrast(look.color(ink), look.color(Look.GLASS)) >= 4.5, "on the glass");
+        }
+        assertReads(look, Role.DIM, Look.GLASS, 4.5, "a card's label");
+        assertReads(look, Look.EMPHASIS, Look.GLASS, 4.5, "the words either way");
+        assertReads(look, Role.SUCCESS, Look.GLASS, 3.0, "the word computed");
+    }
+
     private static void assertReads(Theme look, Role role, double least, String what) {
-        double ratio = contrast(look.color(role), look.color(Role.PAGE));
-        assertTrue(ratio >= least, what + " is " + String.format("%.2f", ratio) + ":1 against the page in the "
+        assertReads(look, role, Role.PAGE, least, what);
+    }
+
+    private static void assertReads(Theme look, Role role, Role on, double least, String what) {
+        double ratio = contrast(look.color(role), look.color(on));
+        assertTrue(ratio >= least, what + " is " + String.format("%.2f", ratio) + ":1 against what it is on in the "
                 + (look == Look.DARK ? "dark" : "light") + " look; it needs " + least + ":1");
     }
 

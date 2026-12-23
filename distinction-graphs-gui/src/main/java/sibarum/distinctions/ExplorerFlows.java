@@ -8,6 +8,7 @@ import dev.vexelray.runtime.api.Flows;
 import dev.vexelray.runtime.api.Retrigger;
 import sibarum.distinctions.CanvasMessages.Dragged;
 import sibarum.distinctions.CanvasMessages.Dropped;
+import sibarum.distinctions.CanvasMessages.Hovered;
 import sibarum.distinctions.CanvasMessages.Tapped;
 import sibarum.distinctions.core.Arrange;
 import sibarum.distinctions.core.Board;
@@ -21,6 +22,7 @@ import sibarum.distinctions.core.BoardMessages.Open;
 import sibarum.distinctions.core.BoardMessages.Pick;
 import sibarum.distinctions.core.BoardMessages.Tidy;
 import sibarum.distinctions.core.EditMessages.AddPlace;
+import sibarum.distinctions.core.EditMessages.ClearLoose;
 import sibarum.distinctions.core.EditMessages.Confirmed;
 import sibarum.distinctions.core.EditMessages.NewGraph;
 import sibarum.distinctions.core.EditMessages.OpenPair;
@@ -31,6 +33,7 @@ import sibarum.distinctions.core.EditMessages.Rename;
 import sibarum.distinctions.core.EditMessages.Undo;
 import sibarum.distinctions.core.EditMessages.With;
 import sibarum.distinctions.core.Explorer;
+import sibarum.distinctions.core.Picked;
 import sibarum.distinctions.core.Explorer.State;
 import sibarum.distinctions.core.KeepMessages.Recall;
 import sibarum.distinctions.core.KeepMessages.Recalled;
@@ -38,6 +41,8 @@ import sibarum.distinctions.core.ReadGraphs;
 import sibarum.kronometer.anim.Motion;
 
 import java.time.Duration;
+
+import java.util.Map;
 
 /**
  * Everything the person can do here, one method each: what starts it, and each step in the lane it belongs to.
@@ -58,9 +63,12 @@ final class ExplorerFlows {
     static final String VALUE = MAIN + Landmarks.VALUE;
     static final String CALLED = MAIN + Landmarks.CALLED;
     static final String COMMANDS = MAIN + Landmarks.DO + "*";
+    static final String FIRST = MAIN + Landmarks.FIRST + "*";
+    static final String FIRST_VALUE = MAIN + Landmarks.FIRST_VALUE;
     static final String UNDO = MAIN + Landmarks.UNDO;
     static final String HISTORY = MAIN + Landmarks.HISTORY + "*";
     static final String TIDY = MAIN + Landmarks.TIDY;
+    static final String FOLDS = MAIN + Landmarks.FOLD + "*";
 
     private ExplorerFlows() {
     }
@@ -95,6 +103,19 @@ final class ExplorerFlows {
                 .then(Tapped.class, Flow.decide(ExplorerFlows::pick))
                 .then(Pick.class, Flow.step(State.class, Explorer::pick))
                 .retrigger(Retrigger.MANY);
+    }
+
+    /**
+     * <b>The pointer is over a value that is one of two</b>, or over the pair it hangs on: it and everything that goes with
+     * it shake loose and snap to the other way, and back, until the pointer leaves. Leaving is the same flow, so it cuts
+     * what coming over began. The explorer is not told: nothing is changed by looking.
+     */
+    static Flow glimpsing() {
+        return Flow.on(Hovered.class)
+                .then(Hovered.class, Flow.read(View.class, ExplorerFlows::hovering))
+                .then(Glimpse.class, Flow.decide(ExplorerFlows::otherWay))
+                .then(OtherWay.class, Flow.play(View.class, ExplorerFlows::glimpse))
+                .retrigger(Retrigger.RESTART);
     }
 
     /**
@@ -154,8 +175,43 @@ final class ExplorerFlows {
                 .or(Part.class, Flow.step(State.class, Explorer::part))
                 .or(Undo.class, Flow.step(State.class, Explorer::undo))
                 .or(Redo.class, Flow.step(State.class, Explorer::redo))
+                .or(ClearLoose.class, Flow.step(State.class, Explorer::clearLoose))
                 .or(Remove.class, Flow.step(State.class, Explorer::remove))
                 .then(Confirmed.class, Flow.step(State.class, Explorer::removeGraph))
+                .retrigger(Retrigger.MANY);
+    }
+
+    /** <b>A first move</b>, on the canvas of a graph just begun, opens its one place. */
+    static Flow beginning() {
+        return Flow.on(Button.Pressed.class, FIRST)
+                .then(Button.Pressed.class, Flow.decide(ExplorerFlows::first))
+                .then(OpenPair.class, Flow.step(State.class, Explorer::openPair))
+                .retrigger(Retrigger.MANY);
+    }
+
+    /** <b>The other first move</b>: a value, which is typed where one always is. */
+    static Flow valuing() {
+        return Flow.on(Button.Pressed.class, FIRST_VALUE)
+                .then(Button.Pressed.class, Flow.tell(View.class, ExplorerFlows::toValue))
+                .retrigger(Retrigger.MANY);
+    }
+
+    /**
+     * <b>A side panel's button or its chord</b> folds it, or opens it again. The view's alone. {@code MANY}, as any chord
+     * starts a run here: a newer fold takes over from one still moving by itself ({@link Ui#fold}).
+     */
+    static Flow folding() {
+        return Flow.on(Button.Pressed.class, FOLDS).orOn(Intent.class)
+                .then(Button.Pressed.class, Flow.decide(ExplorerFlows::folded))
+                .or(Intent.class, Flow.decide(ExplorerFlows::folds))
+                .then(Fold.class, Flow.play(View.class, ExplorerFlows::fold))
+                .retrigger(Retrigger.MANY);
+    }
+
+    /** <b>The window came to have room for both panels</b>, or no longer has: made bigger or smaller, or zoomed. */
+    static Flow fitting() {
+        return Flow.on(Fold.class)
+                .then(Fold.class, Flow.play(View.class, ExplorerFlows::fold))
                 .retrigger(Retrigger.MANY);
     }
 
@@ -190,6 +246,26 @@ final class ExplorerFlows {
 
     static Motion show(View view, Board board) {
         return view.show(board);
+    }
+
+    /** What the pointer is over ({@link Picked#NOTHING} when it left), on the board it is over it on. */
+    record Glimpse(Board board, Picked what) {
+    }
+
+    /** What each place would be the other way, on that board. */
+    record OtherWay(Board board, Map<Integer, String> values) {
+    }
+
+    static Glimpse hovering(View view, Hovered h) {
+        return view.board() == null ? null : new Glimpse(view.board(), h.over() ? h.what() : Picked.NOTHING);
+    }
+
+    static OtherWay otherWay(Glimpse g) {
+        return new OtherWay(g.board(), g.board().otherWay(g.what()));
+    }
+
+    static Motion glimpse(View view, OtherWay o) {
+        return view.glimpse(o.board(), o.values());
     }
 
     static void drag(View view, Dragged d) {
@@ -230,6 +306,26 @@ final class ExplorerFlows {
 
     static Object pressed(Button.Pressed p) {
         return Intent.Command.of(p.button().substring(MAIN.length())).asks;
+    }
+
+    static OpenPair first(Button.Pressed p) {
+        return (OpenPair) Intent.Command.of(Landmarks.DO + p.button().substring(MAIN.length() + Landmarks.FIRST.length())).asks;
+    }
+
+    static void toValue(View view, Button.Pressed p) {
+        view.toValue();
+    }
+
+    static Fold folded(Button.Pressed p) {
+        return p.button().endsWith(Landmarks.FOLD_LEFT) ? Fold.LEFT : Fold.RIGHT;
+    }
+
+    static Fold folds(Intent i) {
+        return i.command() == Intent.Command.FOLD_LEFT ? Fold.LEFT : i.command() == Intent.Command.FOLD_RIGHT ? Fold.RIGHT : null;
+    }
+
+    static Motion fold(View view, Fold f) {
+        return view.fold(f);
     }
 
     static Object asks(Intent i) {

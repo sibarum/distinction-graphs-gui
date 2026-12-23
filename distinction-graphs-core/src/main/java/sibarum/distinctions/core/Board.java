@@ -9,12 +9,15 @@ import sibarum.distinctions.core.graph.Graph;
 import sibarum.distinctions.core.graph.Move;
 import sibarum.distinctions.core.graph.Op;
 import sibarum.distinctions.core.graph.Solution;
+import sibarum.distinctions.core.graph.Solver;
 import sibarum.distinctions.core.graph.Value;
 
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.OptionalInt;
 import java.util.Set;
@@ -26,11 +29,12 @@ import java.util.Set;
  * @param sheet   the graph open, with its name
  * @param message the last thing said about what the person did, or empty
  * @param alert   whether {@code message} is a refusal
+ * @param pointed the distinction {@code message} is about, when it is a refusal because of one
  * @param joining what is half done to two places, waiting on the other
  * @param own     the person's own graphs, by key, in the order they were made
  * @param undo    what there is to undo and redo
  */
-public record Board(Sheet sheet, Solution solution, Picked picked, String message, boolean alert,
+public record Board(Sheet sheet, Solution solution, Picked picked, String message, boolean alert, OptionalInt pointed,
                     Optional<Joining> joining, List<Own> own, Undoable undo) {
 
     /** Everything, every time, so only the newest matters. */
@@ -71,6 +75,17 @@ public record Board(Sheet sheet, Solution solution, Picked picked, String messag
 
     public Graph graph() {
         return sheet.graph();
+    }
+
+    /** Whether this is a graph just begun: the one place, picked, and nothing done to it. */
+    public boolean beginning() {
+        return sheet.mine() && picked.isPlace() && joining.isEmpty() && graph().places().size() == 1
+                && graph().distinctions().isEmpty() && graph().places().stream().noneMatch(p -> p.placed() || p.given().isPresent());
+    }
+
+    /** Whether there is anything loose to clear away. */
+    public boolean loose() {
+        return !Build.withoutLoose(graph(), solution.found().keySet()).equals(graph());
     }
 
     /** Whether the picked place is one that several distinctions, or one twice, have in common. */
@@ -171,10 +186,37 @@ public record Board(Sheet sheet, Solution solution, Picked picked, String messag
     }
 
     /**
-     * The places the pick is about: a place and all it rests on, or a distinction's own; empty when nothing is picked.
-     * A place whose value does not hold is about what says so too, which it does not rest on.
+     * The places the pick is about: what is behind it, or, for a place that rests on nothing (given, or open), what it
+     * is connected to. Empty when nothing is picked.
      */
     public Set<Integer> litPlaces() {
+        Set<Integer> out = new HashSet<>(behind());
+        around().forEach(d -> out.addAll(graph().distinction(d).places()));
+        return out;
+    }
+
+    /** The distinctions that name the picked place, when it rests on nothing; empty otherwise. */
+    private Set<Integer> around() {
+        Set<Integer> out = new HashSet<>();
+        if (picked.isPlace() && behind().size() == 1) {
+            graph().distinctions().stream().filter(d -> d.places().contains(picked.id())).forEach(d -> out.add(d.id()));
+        }
+        return out;
+    }
+
+    /**
+     * Whether what the pick is not about is faded. Not while the other of two places is being picked, since every place
+     * is one it could be, nor for a place connected to nothing, which would fade all there is.
+     */
+    public boolean fades() {
+        return joining.isEmpty() && (picked.isDistinction() || picked.isPlace() && !litDistinctions().isEmpty());
+    }
+
+    /**
+     * What is behind the pick: a place and all it rests on, or a distinction's own; empty when nothing is picked.
+     * A place whose value does not hold is about what says so too, which it does not rest on.
+     */
+    public Set<Integer> behind() {
         if (picked.isPlace()) {
             Set<Integer> out = new HashSet<>(solution.restsOn(picked.id()));
             out.add(picked.id());
@@ -203,10 +245,11 @@ public record Board(Sheet sheet, Solution solution, Picked picked, String messag
     /** The distinctions the pick is about: every one a value was read through on the way to it. */
     public Set<Integer> litDistinctions() {
         Set<Integer> out = against();
+        out.addAll(around());
         if (picked.isDistinction()) {
             out.add(picked.id());
         } else {
-            for (int place : litPlaces()) {
+            for (int place : behind()) {
                 Finding f = solution.found().get(place);
                 if (f != null && f.distinction() >= 0) {
                     out.add(f.distinction());
@@ -216,20 +259,50 @@ public record Board(Sheet sheet, Solution solution, Picked picked, String messag
         return out;
     }
 
-    /** Whether the pick is about {@code w}: always for a picked distinction's own, else only where a value went. */
+    /** Whether the pick is about {@code w}: always for a picked distinction's own or one around it, else only where a value went. */
     public boolean lit(Wire w) {
         return litDistinctions().contains(w.distinction()) && (picked.isDistinction() || against().contains(w.distinction())
+                || around().contains(w.distinction())
                 || w.way() != Way.STILL && litPlaces().contains(w.place()));
     }
 
     /** The opened pair the pick is about, whose sides can be exchanged; empty when there is none. */
     public OptionalInt exchangeable() {
+        return choice(picked, behind());
+    }
+
+    /**
+     * What each place whose value is one of two would be if the opened pair {@code what} is about were exchanged, as it is
+     * written: only those that would change. Empty when it is about none.
+     */
+    public Map<Integer, String> otherWay(Picked what) {
+        Set<Integer> behind = new HashSet<>();
+        if (what.isPlace()) {
+            behind.addAll(solution.restsOn(what.id()));
+            behind.add(what.id());
+        }
+        OptionalInt pair = choice(what, behind);
+        Map<Integer, String> out = new HashMap<>();
+        if (pair.isPresent()) {
+            Set<Integer> turned = new HashSet<>(sheet.exchanged());
+            if (!turned.remove(pair.getAsInt())) {
+                turned.add(pair.getAsInt());
+            }
+            Solution other = Solver.solve(graph(), turned);
+            solution.varying().forEach(p -> other.value(p).map(Value::toString).filter(v -> !v.equals(value(p)))
+                    .ifPresent(v -> out.put(p, v)));
+        }
+        return out;
+    }
+
+    /** The opened pair with a choice of sides that {@code what}, with {@code behind} it, is about. */
+    private OptionalInt choice(Picked what, Set<Integer> behind) {
         int d = -1;
-        if (picked.isDistinction()) {
-            d = picked.id();
-        } else if (picked.isPlace()) {
+        if (what.isDistinction()) {
+            d = what.id();
+        } else if (what.isPlace()) {
             // The nearest one: this place's own, else the deepest of those it rests on.
-            d = litPlaces().stream().map(p -> solution.found().get(p))
+            d = behind.stream().map(p -> solution.found().get(p))
                     .filter(f -> f != null && f.move() == Move.OPEN && solution.choices().contains(f.distinction()))
                     .max(Comparator.comparingInt(Finding::round)).map(Finding::distinction).orElse(-1);
         }

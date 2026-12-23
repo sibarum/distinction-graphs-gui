@@ -4,6 +4,7 @@ import dev.vexelray.runtime.api.Job;
 import sibarum.distinctions.core.BoardMessages.At;
 import sibarum.distinctions.core.BoardMessages.LaidOut;
 import sibarum.distinctions.core.BoardMessages.Layout;
+import sibarum.distinctions.core.graph.Clear;
 import sibarum.distinctions.core.graph.Distinction;
 import sibarum.distinctions.core.graph.Graph;
 import sibarum.distinctions.core.graph.Place;
@@ -56,6 +57,10 @@ public final class Arrange {
         for (int i = 0; i < places; i++) {
             out.put(g.places().get(i).id(), new At(fit(x, places, i, EDGE_X), fit(y, places, i, EDGE_Y)));
         }
+        // Pulled and pushed into shape, but blind to a wire over a card: that is put right last.
+        Graph shaped = new Graph(g.places().stream().map(p -> p.at(out.get(p.id()).x(), out.get(p.id()).y()).placed(false))
+                .toList(), g.distinctions());
+        Clear.clear(shaped).places().forEach(p -> out.put(p.id(), new At(p.x(), p.y())));
         return new LaidOut(l.key(), out);
     }
 

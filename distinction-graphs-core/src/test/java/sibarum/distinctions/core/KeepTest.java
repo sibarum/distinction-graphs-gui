@@ -42,6 +42,18 @@ class KeepTest {
         }
     }
 
+    /** Where the person put a place is kept as theirs, and a file from before that was kept reads as nobody's. */
+    @Test
+    void whatWasPlacedByHandIsReadBackSo() {
+        Sheet s = Examples.of("golden").sheet().keyed("mine-1");
+        for (int place : List.of(0, 2)) {
+            s = s.withGraph(s.graph().with(place, p -> p.placed(true)));
+        }
+        assertTrue(GraphFile.write(s).contains("placed given 1 label sum"));
+        assertEquals(s, GraphFile.read("mine-1", GraphFile.write(s)));
+        assertFalse(GraphFile.read("mine-1", "distinction-graph 1\nplace 0 at 0.5 0.5 given 1 label placed").graph().place(0).placed());
+    }
+
     /** Anything a person may type is the same value when it is read back, however it was typed. */
     @Test
     void everyValueTypedIsReadBack() {
@@ -76,7 +88,7 @@ class KeepTest {
 
     @Test
     void whatIsWrongInAFileIsAlwaysTheSameKindOfFailure() {
-        for (String line : List.of("place", "place 0", "place 0 at 1", "place x at 0 0 label a", "place 0 at 0 0 given label a",
+        for (String line : List.of("place", "place 0", "place 0 at 1", "place x at 0 0 label a", "place 0 at 0 0 given label a", "place 0 at 0 0 placed 3 label a",
                 "place 0 at NaN 0 label a", "place 0 at 0 0 given 1/0 label a", "distinction 0 sides 0 1", "distinction 0",
                 "distinction 0 sides 0 0 + ", "distinction 0 sides 0 0 - 0", "distinction 0 sides 5 5 + 5", "exchanged", "what 1",
                 "place 1 at 0 0 label a\nplace 1 at 0 0 label b")) {

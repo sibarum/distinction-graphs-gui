@@ -17,6 +17,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import sibarum.distinctions.CanvasMessages.Dragged;
 import sibarum.distinctions.CanvasMessages.Dropped;
+import sibarum.distinctions.CanvasMessages.Hovered;
 import sibarum.distinctions.CanvasMessages.Tapped;
 import sibarum.distinctions.core.Board;
 import sibarum.distinctions.core.Board.Standing;
@@ -241,6 +242,7 @@ class ViewTest {
         said("Gave a the value 1");
         press(Intent.Command.OPEN_PLUS);
         said("Opened a by +");
+        pick(3);
         type("-1");
         Board golden = said("Gave d the value -1");
         assertEquals("(1 + √5)/2", golden.value(1));
@@ -260,6 +262,110 @@ class ViewTest {
         // Another graph has a past of its own, and this one's is not in the way of it.
         open("closing");
         frames.until("the window to have nothing to undo", () -> !shell.gui().history().canUndo());
+    }
+
+    /** Pointing at one value turns everything that hangs on it, no board is made for it, and leaving turns it back. */
+    @Test
+    void pointingAtAValueThatIsOneOfTwoShowsTheOther() {
+        open("golden");
+        String side = Landmarks.place("golden", 0);
+        String more = Landmarks.place("golden", 5);
+        frames.until("the values written", () -> wiring.ui().canvas().written().values().stream().allMatch(part -> part == 1));
+        assertEquals("(1 + √5)/2", wiring.ui().canvas().reads().get(side));
+        int before = boards.all().size();
+        shell.bus().publish(Hovered.TOPIC, new Hovered("main." + more, Picked.place(5), true));
+        frames.until("both the other way", () -> wiring.ui().canvas().reads().get(side).equals("(1 - √5)/2")
+                && wiring.ui().canvas().reads().get(more).equals("(3 - √5)/2"));
+        shell.bus().publish(Hovered.TOPIC, new Hovered("main." + more, Picked.place(5), false));
+        frames.until("both back", () -> wiring.ui().canvas().reads().get(side).equals("(1 + √5)/2")
+                && wiring.ui().canvas().reads().get(more).equals("(3 + √5)/2"));
+        assertEquals(before, boards.all().size(), "looking changes nothing");
+        // Exchanged while it is glimpsed: what was the other is now its own, and stays when the pointer goes.
+        shell.bus().publish(Hovered.TOPIC, new Hovered("main." + more, Picked.place(5), true));
+        frames.until("the other way", () -> wiring.ui().canvas().reads().get(side).equals("(1 - √5)/2"));
+        pick(0);
+        press(Intent.Command.EXCHANGE.landmark());
+        until("the smaller side", b -> b.value(0).equals("(1 - √5)/2"));
+        shell.bus().publish(Hovered.TOPIC, new Hovered("main." + more, Picked.place(5), false));
+        frames.until("it stays", () -> wiring.ui().canvas().reads().get(side).equals("(1 - √5)/2"));
+    }
+
+    /** Folded by its button or its chord, a panel is a strip with nothing in it to press; asking for the value opens it. */
+    @Test
+    void aSidePanelFoldsAndOpens() {
+        shell.bus().publish(Button.PRESSED, new Button.Pressed("main." + Landmarks.FOLD_LEFT));
+        frames.until("the left folded", () -> wiring.ui().openness()[0] == 0);
+        assertEquals(1, wiring.ui().openness()[1]);
+        shell.bus().publish(Fold.TOPIC, Fold.NO_ROOM);
+        frames.until("no room for both", () -> !wiring.ui().folds().room());
+        shell.bus().publish(Button.PRESSED, new Button.Pressed("main." + Landmarks.FOLD_LEFT));
+        frames.until("the left in the right's place", () -> wiring.ui().openness()[0] == 1 && wiring.ui().openness()[1] == 0);
+        press(Intent.Command.NEW_GRAPH);
+        until("a graph just begun", Board::beginning);
+        press(Landmarks.FIRST_VALUE);
+        frames.until("the value to type in", () -> wiring.ui().openness()[0] == 0 && wiring.ui().openness()[1] == 1);
+        shell.bus().publish(Intent.INTENTS, new Intent(Intent.Command.FOLD_RIGHT));
+        frames.until("both folded", () -> wiring.ui().openness()[0] == 0 && wiring.ui().openness()[1] == 0);
+    }
+
+    /** One step out and two in, however often it is asked for; and a step back from an end is a whole step. */
+    @Test
+    void zoomGoesOneStepOutAndTwoIn() {
+        zoom(Intent.Command.ZOOM_IN, 5, 1.5625f);
+        zoom(Intent.Command.ZOOM_OUT, 1, 1.25f);
+        zoom(Intent.Command.ZOOM_OUT, 5, .8f);
+        zoom(Intent.Command.ZOOM_RESET, 1, 1);
+    }
+
+    private void zoom(Intent.Command which, int times, float ends) {
+        for (int i = 0; i < times; i++) {
+            shell.bus().publish(Intent.INTENTS, new Intent(which));
+            frames.step();
+        }
+        var now = dev.vexelray.gui.core.spi.Seams.of(shell.gui()).zoom();
+        frames.until("zoom " + ends, () -> Math.abs(now.value() - ends) < 1e-3);
+        for (int i = 0; i < 5; i++) {
+            frames.step();
+        }
+        assertEquals(ends, now.value(), 1e-3, "and it stays there");
+    }
+
+    /** The beam writes a value once: it does not go back over one that is there, nor over one on its way out. */
+    @Test
+    void theBeamWritesAValueOnce() {
+        open("golden");
+        frames.until("the values written", () -> wiring.ui().canvas().written().keySet().stream().allMatch(n -> n.contains("golden"))
+                && wiring.ui().canvas().written().values().stream().allMatch(part -> part == 1));
+        open("closing");
+        boolean[] writing = new boolean[1];
+        frames.until("the new values written", () -> {
+            var written = wiring.ui().canvas().written();
+            written.forEach((name, part) -> {
+                assertTrue(!name.contains("golden") || part == 1, name + " is leaving");
+                writing[0] |= name.contains("closing") && part > 0 && part < 1;
+            });
+            return writing[0] && written.values().stream().allMatch(part -> part == 1);
+        });
+    }
+
+    /** The first moves are there while there is nothing else, do what they say, and what is refused is pointed at. */
+    @Test
+    void aGraphJustBegunOffersItsFirstMoves() {
+        press(Intent.Command.NEW_GRAPH);
+        until("a graph just begun", Board::beginning);
+        press(Landmarks.FIRST_VALUE);
+        press(Landmarks.FIRST + "open-times");
+        said("Opened a by ×");
+        assertFalse(newest().beginning());
+        press(Intent.Command.OPEN_TIMES);
+        assertEquals(0, until("the pair pointed at", Board::alert).pointed().orElseThrow());
+        for (int i = 0; i < 5; i++) {
+            frames.step();
+        }
+        press(Intent.Command.CLEAR_LOOSE);
+        said("Cleared 3 loose places");
+        frames.until("the one card", () -> wiring.ui().canvas().places().size() == 1);
+        until("begun again", Board::beginning);
     }
 
     /** What is new sets off from what it came from, and ends where it was put. */

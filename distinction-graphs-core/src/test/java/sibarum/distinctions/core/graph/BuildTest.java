@@ -94,6 +94,22 @@ class BuildTest {
         assertEquals(4, Build.withoutDistinction(opened.graph(), d.id()).places().size());
     }
 
+    /** A pair goes when nothing in it has a value or a name; what is given, named, or in a pair with either stays. */
+    @Test
+    void looseEndsAreWhatSaysNothingAndWasNeverNamed() {
+        Graph pair = Build.open(Build.place(NONE).graph(), 0, Op.PLUS).graph();
+        Graph more = Build.place(Build.open(pair, 1, Op.TIMES).graph()).graph();
+        assertEquals(List.of(more.place(0)), Build.withoutLoose(more, Set.of()).places(), "never nothing at all");
+        assertEquals(Set.of(0, 1, 2, 3), ids(Build.withoutLoose(more, Set.of(0))));
+        assertEquals(Set.of(0, 1, 2, 3), ids(Build.withoutLoose(more.with(3, p -> p.called("total")), Set.of())));
+        assertEquals(ids(more).size() - 1, ids(Build.withoutLoose(more, Set.of(1))).size(), "both pairs have it, the last place has neither");
+        assertEquals(pair, Build.withoutLoose(pair, Set.of(2)));
+    }
+
+    private static Set<Integer> ids(Graph g) {
+        return g.places().stream().map(Place::id).collect(java.util.stream.Collectors.toSet());
+    }
+
     /** A place closing onto itself: the other side is what changes nothing, and a value that cannot be is a clash. */
     @Test
     void aLoopIsReadLikeAnythingElse() {
@@ -140,6 +156,46 @@ class BuildTest {
             Graph twice = Build.open(opened.graph(), d.b(), op).graph();
             seen(twice);
             seen(Build.part(Build.join(twice, d.a(), one.id()).graph(), d.a()));
+        }
+    }
+
+    /** What is in the way moves over, unless the person put it there; and nothing moves when nothing is in the way. */
+    @Test
+    void onlyWhatIsInTheWayMovesAndNeverWhatWasPlaced() {
+        Graph clear = Build.open(Build.place(NONE).graph(), 0, Op.PLUS).graph();
+        assertEquals(0, Clear.trouble(clear));
+        assertEquals(clear, Clear.clear(clear));
+        // A loose place, put right on the joint.
+        float[] joint = Spots.middle(clear.distinctions().get(0), p -> new float[] {clear.place(p).x(), clear.place(p).y()});
+        Built loose = Build.place(clear);
+        Graph covered = loose.graph().with(loose.id(), p -> p.at(joint[0], joint[1]));
+        Graph moved = Clear.clear(covered);
+        assertEquals(0, Clear.trouble(moved));
+        Graph held = covered;
+        for (Place p : covered.places()) {
+            held = held.with(p.id(), q -> q.placed(true));
+        }
+        assertEquals(held, Clear.clear(held), "all of it placed by hand, so all of it stays");
+        Graph one = Clear.clear(covered.with(loose.id(), p -> p.placed(true)));
+        assertEquals(joint[0], one.place(loose.id()).x());
+        assertTrue(Clear.trouble(one) < Clear.trouble(covered), "the others make way for it");
+    }
+
+    /**
+     * The clicks that used to make a tangle: whatever is opened next, no wire crosses another or runs over a card or
+     * another pair's joint. The least of those is 2; under it, two things are only closer than they might be.
+     */
+    @Test
+    void openingAnythingAnywhereStaysReadable() {
+        Graph g = Build.open(Build.open(Build.place(NONE).graph(), 0, Op.PLUS).graph(), 0, Op.TIMES).graph();
+        assertTrue(Clear.trouble(g) < 2);
+        Built loose = Build.place(Build.place(g).graph());
+        assertTrue(Clear.trouble(Build.open(loose.graph(), loose.id(), Op.PLUS).graph()) < 2);
+        for (Place p : g.places()) {
+            for (Op op : Op.values()) {
+                Graph more = Build.open(g, p.id(), op).graph();
+                assertTrue(Clear.trouble(more) < 2, p.label() + " by " + op.sign() + ": " + Clear.trouble(more));
+            }
         }
     }
 

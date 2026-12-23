@@ -6,6 +6,7 @@ import dev.vexelray.gui.core.Node;
 import dev.vexelray.gui.core.NodeEvent;
 import dev.vexelray.gui.core.input.ClaimScope;
 import dev.vexelray.gui.core.input.DragEvent;
+import dev.vexelray.gui.core.input.InteractionState;
 import dev.vexelray.gui.core.input.Shortcut;
 import dev.vexelray.gui.core.layout.LayoutEnums.AlignItems;
 import dev.vexelray.gui.core.layout.LayoutEnums.Justify;
@@ -17,6 +18,7 @@ import dev.vexelray.gui.draw.Sketch;
 import sibarum.atchung.Sender;
 import sibarum.distinctions.CanvasMessages.Dragged;
 import sibarum.distinctions.CanvasMessages.Dropped;
+import sibarum.distinctions.CanvasMessages.Hovered;
 import sibarum.distinctions.CanvasMessages.Tapped;
 import sibarum.distinctions.core.Board;
 import sibarum.distinctions.core.Board.Leg;
@@ -29,11 +31,13 @@ import sibarum.distinctions.core.graph.Distinction;
 import sibarum.distinctions.core.graph.Place;
 import sibarum.distinctions.core.graph.Spots;
 import sibarum.kronometer.Dur;
+import sibarum.kronometer.Time;
 import sibarum.kronometer.anim.Ease;
 import sibarum.kronometer.anim.Motion;
 import sibarum.kronometer.anim.Tween;
 import sibarum.tactroller.api.Key;
 
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.Iterator;
 import java.util.LinkedHashMap;
@@ -56,13 +60,21 @@ import java.util.function.IntFunction;
  */
 final class Canvas {
 
-    private static final Dur GLIDE = Dur.ms(320);
-    private static final Dur FRAME = Dur.ms(8);
+    private static final long GLIDE_MS = 320;
+    static final Dur GLIDE = Dur.ms(GLIDE_MS);
+    static final Dur FRAME = Dur.ms(8);
+    /** How long a value glimpsed is held, and how many swaps there are at most: an even number, so it ends at home. */
+    private static final Dur HOLD = Dur.ms(1500);
+    private static final int SWAPS = 16;
 
     /** A card's size, and a joint's across, in rem. */
-    private static final float CARD_W = 8.6f;
-    private static final float CARD_H = 3.6f;
+    private static final float CARD_W = 9.7f;
+    private static final float CARD_H = 4.1f;
+    private static final float CARD_PAD = .55f;
+    /** How deep the shadow under a card the person gave a value is, in rem. */
+    private static final float RAISED = .7f;
     private static final float JOINT = 1.7f;
+    private static final float RULER = 100;
 
     /** How far, in px, a press may wander and still be a tap. */
     private static final float WANDER = 4;
@@ -94,21 +106,23 @@ final class Canvas {
         }
     }
 
-    /** A place's card. {@code going}: x, y, opacity. */
+    /** A place's card. {@code going}: x, y, opacity, and how far it is raised off the page. */
     private static final class Card {
         final Node node;
         final Node label;
         final Node kind;
         final Node value;
+        final Tube tube;
         final Going going;
         boolean leaving;
 
-        Card(Node node, Node label, Node kind, Node value, At at) {
+        Card(Node node, Node label, Node kind, Node value, Tube tube, At at) {
             this.node = node;
             this.label = label;
             this.kind = kind;
             this.value = value;
-            this.going = new Going(at.x(), at.y(), 0);
+            this.tube = tube;
+            this.going = new Going(at.x(), at.y(), 0, 0);
         }
 
         At at() {
@@ -156,15 +170,22 @@ final class Canvas {
     private Sender<Tapped> tapped;
     private Sender<Dragged> dragged;
     private Sender<Dropped> dropped;
+    private Sender<Hovered> hovered;
+    /** What the pointer is over. */
+    private Picked over = Picked.NOTHING;
     /** The canvas's size and a card's, px, as they were last laid out. */
     private float w;
     private float h;
     private float cardW;
     private float cardH;
+    /** The px in a dp, 0 until it is known. */
+    private float dp;
     /** The key of the graph shown. */
     private String shown = "";
     /** Which of the motions given is the last. */
     private long newest;
+    /** Which of the glimpses given is the last. */
+    private long glimpse;
 
     Canvas(Gui gui) {
         this.gui = gui;
@@ -172,8 +193,13 @@ final class Canvas {
         gui.hear(ground, NodeEvent.CLICK, c -> tapped.send(new Tapped(gui.address(Landmarks.CANVAS), Picked.NOTHING)));
         wires = gui.box().floatAt(Length.ZERO, Length.ZERO).size(Length.percent(100), Length.percent(100))
                 .hitInert(true);
+        Node ruler = gui.box().floatAt(Length.ZERO, Length.ZERO).size(Length.dp(RULER), Length.dp(1)).hitInert(true);
         stage = gui.box().width(Length.FILL).height(Length.grow(1)).scroll(false, false).clip(true).childMotion(false)
-                .children(ground, wires);
+                .children(ground, wires, ruler);
+        gui.hear(ruler, NodeEvent.RESIZE, layout -> {
+            dp = layout.rect().w() / RULER;
+            draw();
+        });
         gui.landmark(Landmarks.CANVAS, stage);
         gui.hear(stage, NodeEvent.RESIZE, layout -> {
             w = layout.rect().w();
@@ -187,10 +213,22 @@ final class Canvas {
     }
 
     /** Where to say what the person does here. Once, before there is anything on the canvas to do it to. */
-    void says(Sender<Tapped> tapped, Sender<Dragged> dragged, Sender<Dropped> dropped) {
+    void says(Sender<Tapped> tapped, Sender<Dragged> dragged, Sender<Dropped> dropped, Sender<Hovered> hovered) {
+        this.hovered = hovered;
         this.tapped = tapped;
         this.dragged = dragged;
         this.dropped = dropped;
+    }
+
+    /** Put {@code node} on the canvas, under the cards. Once, before there are any. */
+    void under(Node node) {
+        stage.append(node);
+    }
+
+    /** The joint of distinction {@code id} of the graph shown, or null when it is not here. */
+    Node joint(int id) {
+        Joint j = joints.get(Landmarks.distinction(shown, id));
+        return j == null || j.leaving ? null : j.node;
     }
 
     // ------------------------------------------------------------------ showing a board
@@ -200,18 +238,21 @@ final class Canvas {
         String of = b.key();
         Set<Integer> litPlaces = b.litPlaces();
         Set<Integer> litDistinctions = b.litDistinctions();
-        // While the other of two places is being picked, every place is one it could be.
-        boolean aside = b.picked().kind() != Picked.Kind.NOTHING && b.joining().isEmpty();
+        boolean aside = b.fades();
         boolean same = of.equals(shown);
         shown = of;
-        cards.values().forEach(c -> c.leaving = true);
+        cards.values().forEach(c -> {
+            c.leaving = true;
+            c.tube.hold();
+        });
         joints.values().forEach(j -> j.leaving = true);
         lines.values().forEach(l -> l.leaving = true);
 
         for (Place p : b.graph().places()) {
             Card c = cards.computeIfAbsent(Landmarks.place(of, p.id()), name -> card(name, p, same ? origin(b, p) : at(p)));
             c.leaving = false;
-            c.going.to(p.x(), p.y(), aside && !litPlaces.contains(p.id()) ? ASIDE : 1);
+            c.going.to(p.x(), p.y(), aside && !litPlaces.contains(p.id()) ? ASIDE : 1,
+                    b.standing(p.id()) == Standing.GIVEN ? 1 : 0);
             dress(c, b, p);
         }
         for (Distinction d : b.graph().distinctions()) {
@@ -248,16 +289,18 @@ final class Canvas {
             l.going.to(aside && !lit ? ASIDE : 1, x.way() == Way.OUT ? 1 : 0, x.way() == Way.IN ? 1 : 0, lit ? 1 : 0,
                     clash ? 1 : 0, bow);
         }
-        cards.values().stream().filter(c -> c.leaving).forEach(c -> c.going.to(c.going.now[0], c.going.now[1], 0));
+        cards.values().stream().filter(c -> c.leaving).forEach(c -> c.going.to(c.going.now[0], c.going.now[1], 0, 0));
         joints.values().stream().filter(j -> j.leaving).forEach(j -> j.going.to(j.going.now[0], j.going.now[1], 0));
         lines.values().stream().filter(l -> l.leaving).forEach(l -> l.going.to(0, 0, 0, 0, 0, l.going.now[5]));
         glide(0);
+        glimpse++;   // what is said now is said without it
         long mine = ++newest;
         return () -> {
             // A run that RESTART cuts leaves its motion playing (docs/framework-notes.md, FN-1): only the newest moves anything.
-            Tween.run(GLIDE, FRAME, Ease.OUT_CUBIC, t -> {
+            Tween.run(GLIDE, FRAME, Ease.LINEAR, t -> {
                 if (mine == newest) {
-                    glide(t);
+                    glide(Ease.OUT_CUBIC.at(t));
+                    beam(t * GLIDE_MS);
                 }
             });
             if (mine != newest) {
@@ -265,7 +308,56 @@ final class Canvas {
             }
             glide(1);
             clear();
+            // Everything is where it goes by now; the beam is still writing what was reached last.
+            double ends = cards.values().stream().mapToDouble(c -> c.tube.ends()).max().orElse(0);
+            if (ends > GLIDE_MS) {
+                Tween.run(Dur.ms((long) (ends - GLIDE_MS)), FRAME, Ease.LINEAR, t -> {
+                    if (mine == newest) {
+                        beam(GLIDE_MS + t * (ends - GLIDE_MS));
+                    }
+                });
+            }
+            if (mine == newest) {
+                beam(Math.max(ends, GLIDE_MS));
+            }
         };
+    }
+
+    /**
+     * Show {@code values} in place of the cards' own, by place, all together: shake, snap, hold, and back again, and so on.
+     * With none, whatever is showing its other value goes back to its own. It ends by itself, at home, however long the
+     * pointer stays.
+     */
+    Motion glimpse(Map<Integer, String> values) {
+        long mine = ++glimpse;
+        Map<String, String> others = new HashMap<>();
+        values.forEach((place, value) -> others.put(Landmarks.place(shown, place), value));
+        return () -> {
+            for (int i = 0; i < SWAPS && mine == glimpse; i++) {
+                List<Tube> turning = new ArrayList<>();
+                boolean there = i % 2 == 0;
+                cards.forEach((name, c) -> {
+                    if (c.tube.turn(there ? others.get(name) : null)) {
+                        turning.add(c.tube);
+                    }
+                });
+                if (!turning.isEmpty()) {
+                    Tween.run(Dur.ms(Tube.SHAKE), FRAME, Ease.LINEAR, t -> {
+                        if (mine == glimpse) {
+                            turning.forEach(tube -> tube.shake(t));
+                        }
+                    });
+                }
+                if (others.isEmpty()) {
+                    return;
+                }
+                Time.advance(HOLD);
+            }
+        };
+    }
+
+    private void beam(double ms) {
+        cards.values().forEach(c -> c.tube.at(ms));
     }
 
     private void glide(double t) {
@@ -323,18 +415,34 @@ final class Canvas {
         return out;
     }
 
+    /** How much of each card's value is written, by its landmark. */
+    Map<String, Double> written() {
+        Map<String, Double> out = new LinkedHashMap<>();
+        cards.forEach((name, c) -> out.put(name, c.tube.written()));
+        return out;
+    }
+
+    /** What each card's tube reads, by its landmark: its own value, or the other while it is glimpsed. */
+    Map<String, String> reads() {
+        Map<String, String> out = new LinkedHashMap<>();
+        cards.forEach((name, c) -> out.put(name, c.tube.reads()));
+        return out;
+    }
+
     // ------------------------------------------------------------------ the nodes
 
     private Card card(String name, Place p, At from) {
-        Node label = gui.text(p.label()).textSize(Type.TINY).textColor(Role.DIM).width(Length.grow(1))
+        Node label = gui.text(p.label()).textSize(Type.TINY).textColor(Role.DIM).width(Length.grow(1)).wordWrap(false)
                 .ellipsis(Ellipsis.END);
         Node kind = gui.text("").textSize(Type.TINY);
-        Node value = gui.text("").textSize(Type.VALUE).font(Type.UI).width(Length.FILL).ellipsis(Ellipsis.END);
-        Node node = gui.column().size(Length.rem(CARD_W), Length.rem(CARD_H)).padding(Length.rem(.4f), Length.rem(.65f))
+        Node value = gui.text("").textSize(Type.VALUE).font(Type.UI).fontWeight(600).width(Length.FILL).ellipsis(Ellipsis.END);
+        Tube tube = new Tube(gui);
+        Node says = gui.box().width(Length.FILL).height(Length.rem(Tube.TALL)).scroll(false, false).children(value, tube.node);
+        Node node = gui.column().size(Length.rem(CARD_W), Length.rem(CARD_H)).padding(Length.rem(.4f), Length.rem(CARD_PAD))
                 .gap(Length.rem(.15f)).justify(Justify.CENTER).alignItems(AlignItems.STRETCH).corner(Length.rem(.5f))
                 .scroll(false, false).role("button").opacity(0)
-                .children(gui.row().gap(Length.rem(.4f)).alignItems(AlignItems.CENTER).children(label, kind), value);
-        Card c = new Card(node, label, kind, value, from);
+                .children(gui.row().gap(Length.rem(.4f)).alignItems(AlignItems.CENTER).children(label, kind), says);
+        Card c = new Card(node, label, kind, value, tube, from);
         heard(node, name, Picked.place(p.id()), c.going);
         gui.hear(node, NodeEvent.RESIZE, layout -> {
             // Every card is one size, which zoom changes and the canvas's own size does not say.
@@ -362,6 +470,14 @@ final class Canvas {
         String address = gui.address(name);
         gui.landmark(name, node);
         gui.focusable(node, true);
+        gui.hear(node, NodeEvent.STATE, state -> {
+            // The one it left may say so after the one it came to: that is not the pointer being over nothing.
+            boolean here = state != InteractionState.NORMAL;
+            if (here != over.equals(what)) {
+                over = here ? what : Picked.NOTHING;
+                hovered.send(new Hovered(address, what, here));
+            }
+        });
         gui.claim(node, Shortcut.of(Key.ENTER), ClaimScope.FOCUSED, tapped, new Tapped(address, what));
         float[] press = new float[4];
         boolean[] moved = new boolean[1];
@@ -399,13 +515,22 @@ final class Canvas {
         boolean clash = b.clashes(p.id());
         boolean here = b.picked().equals(Picked.place(p.id()));
         Role tone = clash ? Role.DANGER : tone(s);
-        c.value.text(b.value(p.id())).textColor(s == Standing.OPEN ? Role.FAINT : Role.INK);
+        // What the person said is printed; what the graph says is written on a tube, which is dark while it says nothing.
+        String text = s == Standing.OPEN ? "" : b.value(p.id());
+        boolean tube = s != Standing.GIVEN && Tube.fits(text, CARD_W - 2 * CARD_PAD);
+        c.value.text(tube ? "" : text).textColor(Role.INK);
+        c.tube.say(tube ? text : "", s == Standing.EITHER ? Look.AMBER : Look.PHOSPHOR,
+                s == Standing.OPEN ? 0 : b.solution().found().get(p.id()).round());
         c.label.text(p.label());
         c.kind.text(clash ? "does not hold" : s.word()).textColor(clash ? Role.DANGER : s == Standing.OPEN ? Role.DIM : tone);
-        // Given is a filled card, computed an outlined one: told apart without the colour, and by the word as well.
-        c.node.background(s == Standing.GIVEN ? Look.GIVEN_FILL : here ? Role.RAISED : Role.PAGE)
-                .border(Length.dp(here ? 3 : 1.5f), tone);
+        // Given is a raised, filled card and the rest are glass: told apart without the colour, and by the word as well.
+        c.node.background(fill(s))
+                .border(Length.dp(here ? 3 : 1.5f), here && tone == Role.EDGE ? Role.DIM : tone);
         c.node.name(p.label() + ", " + (clash ? "does not hold, " : "") + s.word() + ", " + b.value(p.id()));
+    }
+
+    static Role fill(Standing s) {
+        return s == Standing.GIVEN ? Look.GIVEN_FILL : Look.GLASS;
     }
 
     static Role tone(Standing s) {
@@ -422,11 +547,12 @@ final class Canvas {
     /** Put every node where its numbers say, and draw the wires between them. */
     private void draw() {
         for (Card c : cards.values()) {
-            c.node.floatAt(middle(c.going.now[0], CARD_W), middle(c.going.now[1], CARD_H)).opacity(c.going.now[2]);
+            c.node.floatAt(middle(c.going.now[0], w, CARD_W), middle(c.going.now[1], h, CARD_H)).opacity(c.going.now[2])
+                    .elevation(Length.rem(RAISED * c.going.now[3]));
         }
         for (Joint j : joints.values()) {
             float[] at = j.going.now;
-            j.node.floatAt(middle(at[0], JOINT), middle(at[1], JOINT)).opacity(at[2]);
+            j.node.floatAt(middle(at[0], w, JOINT), middle(at[1], h, JOINT)).opacity(at[2]);
         }
         if (w <= 0 || h <= 0 || cardH <= 0) {
             return;
@@ -465,8 +591,13 @@ final class Canvas {
         return at(p);
     }
 
-    private static Length middle(float at, float rem) {
-        return new Length.Less(Length.percent(at * 100), Length.rem(rem / 2));
+    /**
+     * Where something {@code rem} across starts, for its middle to be {@code at} of {@code size}. From the size last laid
+     * out, as the wires are, and not as a percentage: while the canvas is changing size the layout is a frame ahead of
+     * that, and the cards would be ahead of their wires.
+     */
+    private Length middle(float at, float size, float rem) {
+        return new Length.Less(size > 0 && dp > 0 ? Length.dp(at * size / dp) : Length.percent(at * 100), Length.rem(rem / 2));
     }
 
     private void wire(Sketch sketch, Line l, float[] joint, float[] card) {

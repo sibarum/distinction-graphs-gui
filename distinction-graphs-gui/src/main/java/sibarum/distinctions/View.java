@@ -8,6 +8,7 @@ import dev.vexelray.gui.keymap.Keymap;
 import sibarum.atchung.Sender;
 import sibarum.distinctions.CanvasMessages.Dragged;
 import sibarum.distinctions.CanvasMessages.Dropped;
+import sibarum.distinctions.CanvasMessages.Hovered;
 import sibarum.distinctions.CanvasMessages.Tapped;
 import sibarum.distinctions.Intent.Command;
 import sibarum.distinctions.core.Board;
@@ -16,6 +17,8 @@ import sibarum.distinctions.core.BoardMessages.Moved;
 import sibarum.kronometer.anim.Motion;
 import sibarum.tactroller.api.Key;
 import sibarum.tactroller.api.Modifier;
+
+import java.util.Map;
 
 /**
  * The view: what the explorer decided, shown. A {@code @View}, so it runs on the GUI thread, in each frame.
@@ -31,13 +34,16 @@ final class View {
     private final Sender<Intent> intents;
     /** The past the window's history was last brought in step with. */
     private Board.Undoable known = new Board.Undoable(-1, 0, 0, 0);
+    /** The board shown, null before the first. */
+    private Board board;
 
     View(Gui gui, Keymap keys, Ui ui, Sender<Intent> intents, Sender<Tapped> tapped, Sender<Dragged> dragged,
-         Sender<Dropped> dropped) {
+         Sender<Dropped> dropped, Sender<Hovered> hovered, Sender<Fold> folds) {
         this.gui = gui;
         this.ui = ui;
         this.intents = intents;
-        ui.canvas().says(tapped, dragged, dropped);
+        ui.canvas().says(tapped, dragged, dropped, hovered);
+        ui.says(folds);
         // Every chord as a declaration: a stable id, what the person calls it, and what it sends. The person may
         // rebind them from the title bar's key button, so a chord is written nowhere else.
         command(keys, intents, "pick.nothing", "Pick nothing", Command.PICK_NOTHING, Shortcut.of(Key.ESCAPE));
@@ -50,6 +56,9 @@ final class View {
         command(keys, intents, "pick.close", "Close with another", Command.CLOSE_WITH, Shortcut.of(Key.K, Modifier.CONTROL));
         command(keys, intents, "pick.join", "Join with another", Command.JOIN_WITH, Shortcut.of(Key.J, Modifier.CONTROL));
         command(keys, intents, "pick.remove", "Remove", Command.REMOVE, Shortcut.of(Key.D, Modifier.CONTROL));
+        command(keys, intents, "graph.clear-loose", "Clear loose ends", Command.CLEAR_LOOSE, Shortcut.of(Key.L, Modifier.CONTROL));
+        command(keys, intents, "view.fold-left", "Fold the graphs", Command.FOLD_LEFT, Shortcut.of(Key.DIGIT_1, Modifier.CONTROL));
+        command(keys, intents, "view.fold-right", "Fold the details", Command.FOLD_RIGHT, Shortcut.of(Key.DIGIT_2, Modifier.CONTROL));
         command(keys, intents, "view.zoom-in", "Zoom in", Command.ZOOM_IN,
                 Shortcut.of(Key.EQUAL, Modifier.CONTROL), Shortcut.of(Key.NUMPAD_ADD, Modifier.CONTROL));
         command(keys, intents, "view.zoom-out", "Zoom out", Command.ZOOM_OUT,
@@ -65,6 +74,7 @@ final class View {
 
     /** Put {@code board}'s words up now, and give the motion that takes the canvas to it. */
     Motion show(Board board) {
+        this.board = board;
         remember(board.undo());
         ui.show(board);
         return ui.canvas().show(board);
@@ -105,6 +115,27 @@ final class View {
         } else {
             gui.redo(gui.history());
         }
+    }
+
+    /** The keyboard to the value field, which is opened for it. */
+    void toValue() {
+        if (!ui.folds().rightOpen()) {
+            intents.send(new Intent(Command.FOLD_RIGHT));
+        }
+        gui.focus(ui.value().node());
+    }
+
+    Motion fold(Fold f) {
+        return ui.fold(f);
+    }
+
+    Board board() {
+        return board;
+    }
+
+    /** Glimpse {@code values}, worked out from {@code of}; nothing when another board has come since. */
+    Motion glimpse(Board of, Map<Integer, String> values) {
+        return ui.canvas().glimpse(of == board ? values : Map.of());
     }
 
     void drag(int place, At at) {

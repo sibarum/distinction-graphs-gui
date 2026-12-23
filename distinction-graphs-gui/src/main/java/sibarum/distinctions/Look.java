@@ -2,6 +2,7 @@ package sibarum.distinctions;
 
 import dev.vexelray.canvas.Color;
 import dev.vexelray.gui.core.style.Oklab;
+import dev.vexelray.gui.core.style.Paint;
 import dev.vexelray.gui.core.style.Palette;
 import dev.vexelray.gui.core.style.Relief;
 import dev.vexelray.gui.core.style.Role;
@@ -71,7 +72,7 @@ final class Look {
      * contrast for white-on-fill labels by spending crispness, which small text can least afford. Both are
      * decisions to make against a real design rather than defaults to leave alone.
      */
-    static final Theme DARK = Theme.of(DARK_PALETTE, Shading.ON_DARK, Relief.STANDARD, true, false);
+    static final Theme DARK = Theme.of(DARK_PALETTE, Shading.ON_DARK, Relief.STANDARD, true, false).type(Type.WIDGETS);
 
     // ---------------------------------------------------------------- the light look
 
@@ -98,7 +99,7 @@ final class Look {
             LIGHT_ACTION, LIGHT_DANGER, LIGHT_DEPTH, 0.18);
 
     /** No edge light, which on a white panel reads as a smear, and no letterpress. */
-    static final Theme LIGHT = Theme.of(LIGHT_PALETTE, Shading.ON_LIGHT, Relief.STANDARD, false, false);
+    static final Theme LIGHT = Theme.of(LIGHT_PALETTE, Shading.ON_LIGHT, Relief.STANDARD, false, false).type(Type.WIDGETS);
 
     // ---------------------------------------------------------------- roles of our own
 
@@ -117,6 +118,33 @@ final class Look {
 
     /** A card the person gave a value: the page, a fifth of the way to the accent. Filled, where a computed one is not. */
     static final Role GIVEN_FILL = p -> Color.lerp(Role.PAGE.of(p), Role.ACCENT.of(p), .2f);
+
+    // ---------------------------------------------------------------- the tube a computed value is on
+
+    /** What is written on a tube, green: a P1 phosphor on the dark page, and a pen's ink on the light one. */
+    static final Role PHOSPHOR = p -> p.equals(LIGHT_PALETTE) ? Oklab.polar(0.4300, 0.1100, 150.00).toColor()
+            : Oklab.polar(0.8600, 0.2000, 148.00).toColor();
+
+    /** The same for a value that is one of two: amber. */
+    static final Role AMBER = p -> p.equals(LIGHT_PALETTE) ? Oklab.polar(0.4900, 0.1100, 70.00).toColor()
+            : Oklab.polar(0.8300, 0.1550, 78.00).toColor();
+
+    /** Where the beam is: nearly white, and on paper the pen's own ink. */
+    static final Role BEAM = p -> p.equals(LIGHT_PALETTE) ? Role.INK.of(p) : Oklab.polar(0.9700, 0.0500, 140.00).toColor();
+
+    /** The glass, lit or not. */
+    static final Role GLASS = p -> p.equals(LIGHT_PALETTE) ? Role.WELL.of(p)
+            : Color.lerp(Role.WELL.of(p), p.depth().toColor(1), .6f);
+
+    /** {@code tone} at {@code part} of its light. */
+    static Paint lit(Paint tone, float part) {
+        return theme -> Color.withAlpha(tone.in(theme), part);
+    }
+
+    /** The light {@code tone} throws round itself. Ink on paper throws none. */
+    static Paint halo(Paint tone, float part) {
+        return theme -> Color.withAlpha(tone.in(theme), theme.palette().equals(LIGHT_PALETTE) ? 0 : .13f * part);
+    }
 
     private Look() {
     }

@@ -75,7 +75,7 @@ public final class Explain {
             }
             return out;
         }
-        return b.litPlaces().stream().filter(b.solution().found()::containsKey)
+        return b.behind().stream().filter(b.solution().found()::containsKey)
                 .sorted(Comparator.comparingInt((Integer p) -> b.solution().found().get(p).round())
                         .thenComparing(Comparator.naturalOrder()))
                 .map(p -> step(b, p)).collect(Collectors.toCollection(ArrayList::new));

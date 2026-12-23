@@ -9,10 +9,12 @@ import java.util.Set;
 
 /**
  * Making a graph: every change to what is in one, as a function from a graph to the next. What is new is put in the
- * clear ({@link Spots}), and named with the first letter not in use.
+ * clear ({@link Spots}), what is in its way moves over unless the person placed it ({@link Clear}), and it is named with the first letter not in use.
  */
 public final class Build {
 
+    /** What {@link #letter} calls a place, so one the person has not named. */
+    private static final String LETTER = "[a-z][0-9]*";
 
     /** A graph, and what in it is new or was changed: a place's id, or a distinction's. */
     public record Built(Graph graph, int id) {
@@ -65,8 +67,8 @@ public final class Build {
         Optional<Value> given = g.place(a).given().or(() -> g.place(b).given());
         List<Distinction> ds = g.distinctions().stream().map(d -> new Distinction(d.id(), d.a() == b ? a : d.a(),
                 d.b() == b ? a : d.b(), swap(d.sum(), b, a), swap(d.product(), b, a))).toList();
-        return new Built(new Graph(g.places().stream().filter(p -> p.id() != b)
-                .map(p -> p.id() == a ? p.giving(given) : p).toList(), ds), a);
+        return new Built(Clear.clear(new Graph(g.places().stream().filter(p -> p.id() != b)
+                .map(p -> p.id() == a ? p.giving(given) : p).toList(), ds)), a);
     }
 
     /** How many times distinctions name {@code place}. */
@@ -136,6 +138,19 @@ public final class Build {
     /** {@code distinction} gone, and its places left. */
     public static Graph withoutDistinction(Graph g, int distinction) {
         return new Graph(g.places(), g.distinctions().stream().filter(d -> d.id() != distinction).toList());
+    }
+
+    /**
+     * {@code g} without its loose ends: every distinction none of whose places is in {@code settled} or was named, then
+     * every such place that nothing names any more. The first place stays when that would be all of it.
+     */
+    public static Graph withoutLoose(Graph g, Set<Integer> settled) {
+        Set<Integer> kept = new HashSet<>(settled);
+        g.places().stream().filter(p -> !p.label().matches(LETTER)).forEach(p -> kept.add(p.id()));
+        List<Distinction> ds = g.distinctions().stream().filter(d -> d.places().stream().anyMatch(kept::contains)).toList();
+        ds.forEach(d -> kept.addAll(d.places()));
+        List<Place> places = g.places().stream().filter(p -> kept.contains(p.id())).toList();
+        return new Graph(places.isEmpty() ? g.places().stream().limit(1).toList() : places, ds);
     }
 
     private static Built with(Graph g, Distinction d) {
