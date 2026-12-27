@@ -1,0 +1,152 @@
+package sibarum.algcad;
+
+import dev.vexelray.framework.core.WindowOpened;
+import dev.vexelray.framework.shell.Frames;
+import dev.vexelray.framework.shell.Heard;
+import dev.vexelray.framework.shell.Shell;
+import dev.vexelray.framework.shell.VexelApplication;
+import dev.vexelray.gui.core.Cuts;
+import dev.vexelray.gui.widget.Button;
+import dev.vexelray.gui.widget.Slider;
+import dev.vexelray.gui.widget.TextField;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+import sibarum.algcad.core.Board;
+import sibarum.algcad.core.Making;
+
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.List;
+import java.util.Locale;
+import java.util.function.Predicate;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+/** The whole application, built headless by the generated wiring and driven by the messages a person's gestures send. */
+class ViewTest {
+
+    @TempDir
+    Path home;
+
+    private Shell shell;
+    private AlgCadAppWiring wiring;
+    private Frames frames;
+    private Heard<Board> boards;
+    /** What changed on screen in one frame, which every test here then fails on. Do not take this watch out. */
+    private Cuts cuts;
+
+    @BeforeEach
+    void build() {
+        // A home of the test's own: the person's own drawing is never read or written.
+        System.setProperty("algcad.home", home.toString());
+        wiring = new AlgCadAppWiring();
+        shell = VexelApplication.tree(wiring, new String[0]);
+        frames = VexelApplication.frames(shell);
+        boards = frames.hear(Board.TOPIC);
+        cuts = Cuts.watch(shell.gui());
+        shell.bus().publish(WindowOpened.TOPIC, new WindowOpened("main"));
+        until("the first drawing, read", b -> b.reading().drawn().equals(List.of("s")));
+    }
+
+    @AfterEach
+    void dispose() {
+        List<Cuts.Cut> found = cuts.found();
+        cuts.close();
+        shell.disposer().close();
+        assertEquals(List.of(), found, "changed on screen in one frame; keep the node and change it (see cuts)");
+    }
+
+    private Board until(String what, Predicate<Board> holds) {
+        frames.until(what, () -> !boards.all().isEmpty() && holds.test(newest()));
+        return newest();
+    }
+
+    private Board newest() {
+        return boards.all().getLast();
+    }
+
+    private void press(String landmark) {
+        shell.bus().publish(Button.PRESSED, new Button.Pressed("main." + landmark));
+    }
+
+    private static String text(Board b) {
+        return b.lines().stream().filter(l -> l.id() == b.current()).findFirst().orElseThrow().text();
+    }
+
+    @Test
+    void everyFlowStartsOnAWidget() {
+        assertEquals(List.of(), frames.unanswered());
+    }
+
+    @Test
+    void everyButtonWritesALineThatIsDrawn() {
+        for (Making m : List.of(Making.BALL, Making.BOX, Making.BLEND, Making.TURN, Making.CONE, Making.CUT)) {
+            int before = newest().lines().size();
+            press(Landmarks.MAKE + m.name().toLowerCase(Locale.ROOT));
+            Board b = until(m.label, x -> x.lines().size() == before + 1
+                    && x.reading().drawn().contains(text(x).split("[ :]")[0]));
+            assertTrue(b.reading().notes().values().stream().noneMatch(n -> n.alert()), b.reading().notes().toString());
+        }
+    }
+
+    /** Typing in the field itself: a code becomes its sign, the drawing follows, and it is undone and kept. */
+    @Test
+    void whatIsTypedIsReadUndoneAndKept() throws Exception {
+        press("make.ball");
+        int line = until("a ball", b -> text(b).startsWith("c:")).current();
+        frames.until("its field", () -> wiring.ui().field(line) != null);
+        TextField field = wiring.ui().field(line);
+        field.text("c: x² + y² + z² <=").caret(18);
+        until("the sign", b -> text(b).equals("c: x² + y² + z² ≤"));
+        assertEquals("c: x² + y² + z² ≤", field.text());
+        until("why it cannot be read", b -> b.reading().notes().containsKey(line) && b.reading().notes().get(line).alert());
+        assertTrue(newest().reading().program().isPresent(), "the rest is still drawn");
+        shell.bus().publish(Intent.INTENTS, new Intent(Intent.Command.UNDO));
+        until("the ball back", b -> text(b).equals("c: x² + y² + z² ≤ 1"));
+        frames.until("in its field", () -> field.text().equals("c: x² + y² + z² ≤ 1"));
+        frames.until("it to be kept", () -> kept().endsWith("c: x² + y² + z² ≤ 1"));
+    }
+
+    private String kept() {
+        try (var files = Files.walk(home)) {
+            Path file = files.filter(p -> p.endsWith("drawing.txt")).findFirst().orElse(null);
+            return file == null ? "" : Files.readString(file);
+        } catch (java.io.IOException e) {
+            return "";
+        }
+    }
+
+    /** A drag is many changes to the number and one to undo. */
+    @Test
+    void aNumberIsDraggedAndUndoneAsOne() {
+        int line = newest().lines().get(4).id();
+        shell.bus().publish(LineMessages.Focused.TOPIC, new LineMessages.Focused(line));
+        until("that line", b -> b.current() == line && b.numbers().size() == 2);
+        int past = newest().undo().past();
+        String slider = "main." + Landmarks.NUMBER + line + ".0";
+        for (float at : new float[] {.4f, .3f, .2f}) {
+            shell.bus().publish(Slider.CHANGED, new Slider.Changed(slider, at));
+            frames.step();
+        }
+        shell.bus().publish(Slider.COMMITTED, new Slider.Committed(slider, .2f));
+        until("the number", b -> !text(b).equals("r + 3/5 = 1"));
+        Board b = until("the ledger's answer", x -> x.reading().notes().containsKey(line)
+                && !x.reading().notes().get(line).text().startsWith("r = 2/5"));
+        assertEquals(past + 1, b.undo().past());
+        shell.bus().publish(Intent.INTENTS, new Intent(Intent.Command.UNDO));
+        until("as it was", x -> text(x).equals("r + 3/5 = 1"));
+    }
+
+    @Test
+    void enterAndRemoveKeepTheOtherLines() {
+        int first = newest().lines().getFirst().id();
+        shell.bus().publish(TextField.SUBMITTED, new TextField.Submitted("main." + Landmarks.LINE + first, ""));
+        Board b = until("a line", x -> x.lines().size() == 9);
+        assertEquals("", b.lines().get(1).text());
+        shell.bus().publish(Intent.INTENTS, new Intent(Intent.Command.REMOVE));
+        until("it gone", x -> x.lines().size() == 8 && x.current() == first);
+    }
+}

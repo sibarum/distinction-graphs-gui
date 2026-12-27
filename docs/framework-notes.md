@@ -185,3 +185,40 @@ frame, and `ottermate tree` shows the card's name and not what the tube reads. `
 so that `ViewTest` can ask. FN-6 had the same trouble with wires. Written down late, as FN-13.
 
 Upstream: let a picture say in words what it shows, for the tree and for a test.
+
+---
+
+From here on, found by **algCAD**, which took Distinction Graphs' place on 2026-12-27.
+
+## FN-16 · A technique's pipeline is made on the frame thread 🔬
+
+algCAD makes a shader whenever what is typed is another shape. Its SPIR-V is made in a job, but `TechniqueView` has `realize` called at
+the first draw, and there the graphics driver compiles. Measured on this machine: 197 ms for the first, then 12 to 38 ms for each new
+shape, and 0 to 3 ms for one the driver has seen before. Nothing was done about it: Vulkan stays on the main thread here.
+
+Upstream: let a view's techniques be realised off the frame thread, and show the view when they are ready.
+
+## FN-17 · A one-line field cannot wrap 🔬
+
+`TextField.wordWrap` does nothing unless the field is `multiline`, and then Enter is a newline and the field does not grow to fit. An
+equation is one line that may be long. The left panel was made wide enough for the first drawing, and a longer line scrolls.
+
+Upstream: a one-line field that wraps and grows, with Enter still submitting.
+
+## FN-18 · A run cut by RESTART warns five seconds later 🔬
+
+`TextField.Changed` and `Slider.Changed` are states, so a flow on one must be `RESTART`. After fast typing or a drag the log has a
+warning per change or so: *waited PT5S at ask#1, the tick's default bound, and it ran out*. Nothing is lost. The likely cause is that a
+cut run's ask is left waiting; that was not isolated.
+
+It hides a real trap, though. A `read` step that answers null, because the change was the program's own, has by then cut the run of the
+person's change before it. So `View.typed` says the last change again until the board has heard it.
+
+Upstream: end a cut run's ask quietly, and say in `Flow.read`'s javadoc that a change ignored still cuts.
+
+## FN-19 · `Frame.presentNanos` looks like `System.nanoTime` 🔬
+
+A glide begun at `System.nanoTime()` and measured against `presentNanos` never ended, and the window drew for ever. The right one is
+`monoNanos`. The javadoc says so, but nothing fails: the headless tests passed, and only `ottermate`'s `settle` showed it.
+
+Upstream: give the `@View` the frame's own time where it begins a motion, or a type for each clock.
