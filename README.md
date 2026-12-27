@@ -158,6 +158,7 @@ once). They talk by messages, and what the person does is a **flow**. Read these
 | `graph/Loops.java`, `graph/Ratio.java` | **what no single move reaches**: one open place is carried round as an unknown, and where it comes home says what it is, or that nothing fits. |
 | `graph/Reveal.java` | **what a paradox is missing**: where two values meet at one place, the distinction between them, drawn and completed, until every closing holds. Not shown in the window yet. |
 | `graph/Controls.java` | **what a graph leaves to turn**: the places that can be moved, what follows each, and how each one steps. Found by asking the solver. Not shown in the window yet. |
+| `world/` | **a prototype, not in the window**: a character on a lattice of distinctions, and the parts to define others with. [docs/lattice.md](docs/lattice.md) says what they are. |
 | `Board.java`, `Explain.java` | what the view shows, and the questions it asks of it: how a place stands, which way a wire goes, what the pick rests on, and the words for it. |
 | `Explorer.java` | **the controller**: what is open, given, exchanged and picked, as declared steps on one immutable state. Every step ends by sending the whole `Board`. |
 | `BoardMessages.java` | the messages: what a flow asks of the explorer, and the layout job's request and reply. |
