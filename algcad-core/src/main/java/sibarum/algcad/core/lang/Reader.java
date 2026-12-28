@@ -40,6 +40,8 @@ public final class Reader {
     private final Map<String, Shape> shapes = new LinkedHashMap<>();
     private final Numbers numbers = new Numbers();
     private Nodes nodes = new Nodes();
+    /** What the roots in the inequality being read are of, where that may be below zero; null outside of one. */
+    private Set<Integer> roots;
 
     public static Reading read(List<Line> lines) {
         return new Reader().all(lines);
@@ -75,8 +77,7 @@ public final class Reader {
         settled(tokens, texts, names);
 
         Map<String, Integer> made = new LinkedHashMap<>();
-        shapes.forEach((name, s) -> attempt(s.line(), () ->
-                made.put(name, solid(new Solid.Named(name), nodes.x(), nodes.y(), nodes.z(), 0))));
+        shapes.forEach((name, s) -> attempt(s.line(), () -> made.put(name, whole(name))));
         Set<String> used = new HashSet<>();
         // One that cannot be read still uses what it names, or half a line would bring its parts out to be looked at.
         tokens.forEach((id, t) -> {
@@ -98,8 +99,12 @@ public final class Reader {
                     if (!shapes.containsKey(of)) {
                         throw new Unreadable(names.contains(of) ? of + " cannot be read yet" : "no shape is called " + of);
                     }
+                    if (drawn.equals(List.of(of))) {
+                        volumes.put(id, program.orElseThrow());   // the same one, which need not be measured twice
+                        return;
+                    }
                     nodes = new Nodes();
-                    volumes.put(id, program(solid(new Solid.Named(of), nodes.x(), nodes.y(), nodes.z(), 0)));
+                    volumes.put(id, program(whole(of)));
                 });
             }
         });
@@ -208,8 +213,17 @@ public final class Reader {
 
     // ------------------------------------------------------------------ to nodes
 
-    /** The distance to {@code s} from the point {@code x, y, z}, each a node. */
-    private int solid(Solid s, int x, int y, int z, int depth) {
+    /** The distance to the shape called {@code name}. */
+    private int whole(String name) {
+        return solid(new Solid.Named(name), nodes.x(), nodes.y(), nodes.z(), nodes.constant(1), 0);
+    }
+
+    /**
+     * The distance to {@code s} from the point {@code x, y, z}, each a node.
+     *
+     * @param size how many times its own size it is drawn at, by which any length in it is multiplied
+     */
+    private int solid(Solid s, int x, int y, int z, int size, int depth) {
         if (depth > DEEP) {
             throw new Unreadable("it is made of itself");
         }
@@ -217,41 +231,48 @@ public final class Reader {
         return switch (s) {
             case Solid.Within w -> {
                 Map<String, Integer> here = Map.of("x", x, "y", y, "z", z);
-                yield nodes.distance(nodes.sub(value(w.low(), here, d), value(w.high(), here, d)));
+                roots = new LinkedHashSet<>();
+                int in = nodes.distance(nodes.sub(value(w.low(), here, d), value(w.high(), here, d)));
+                // Where a root in it has no value, it is not so.
+                for (int under : roots) {
+                    in = nodes.max(in, nodes.distance(nodes.neg(under)));
+                }
+                roots = null;
+                yield in;
             }
             case Solid.Named n -> {
                 Shape of = shapes.get(n.name());
                 if (of == null) {
                     throw new Unreadable(n.name() + " cannot be read yet");
                 }
-                yield solid(of.solid(), x, y, z, d);
+                yield solid(of.solid(), x, y, z, size, d);
             }
             case Solid.Of o -> {
-                int a = solid(o.a(), x, y, z, d);
-                int b = solid(o.b(), x, y, z, d);
+                int a = solid(o.a(), x, y, z, size, d);
+                int b = solid(o.b(), x, y, z, size, d);
                 yield o.sign() == '∪' ? nodes.min(a, b) : nodes.max(a, o.sign() == '∩' ? b : nodes.neg(b));
             }
             case Solid.Blend b -> {
-                int p = solid(b.a(), x, y, z, d);
-                int q = solid(b.b(), x, y, z, d);
-                int k = nodes.max(plain(b.over(), d), nodes.constant(1e-3));
+                int p = solid(b.a(), x, y, z, size, d);
+                int q = solid(b.b(), x, y, z, size, d);
+                int k = nodes.mul(nodes.max(plain(b.over(), d), nodes.constant(1e-3)), size);
                 int h = nodes.div(nodes.max(nodes.sub(k, nodes.of(Op.ABS, nodes.sub(p, q))), nodes.constant(0)), k);
                 yield nodes.sub(nodes.min(p, q), nodes.mul(nodes.mul(h, h), nodes.mul(k, nodes.constant(.25))));
             }
             case Solid.Move m -> solid(m.a(), nodes.sub(x, plain(m.x(), d)), nodes.sub(y, plain(m.y(), d)),
-                    nodes.sub(z, plain(m.z(), d)), d);
+                    nodes.sub(z, plain(m.z(), d)), size, d);
             case Solid.Scale c -> {
                 int by = plain(c.by(), d);
-                yield solid(c.a(), nodes.div(x, by), nodes.div(y, by), nodes.div(z, by), d);
+                yield solid(c.a(), nodes.div(x, by), nodes.div(y, by), nodes.div(z, by), nodes.mul(size, nodes.abs(by)), d);
             }
             case Solid.Turn t -> {
                 int angle = nodes.mul(plain(t.turns(), d), nodes.constant(2 * Math.PI));
                 int cos = nodes.of(Op.COS, angle);
                 int sin = nodes.of(Op.SIN, angle);
                 yield switch (t.axis()) {
-                    case 'x' -> solid(t.a(), x, back(y, z, cos, sin), forth(y, z, cos, sin), d);
-                    case 'y' -> solid(t.a(), forth(z, x, cos, sin), y, back(z, x, cos, sin), d);
-                    default -> solid(t.a(), back(x, y, cos, sin), forth(x, y, cos, sin), z, d);
+                    case 'x' -> solid(t.a(), x, back(y, z, cos, sin), forth(y, z, cos, sin), size, d);
+                    case 'y' -> solid(t.a(), forth(z, x, cos, sin), y, back(z, x, cos, sin), size, d);
+                    default -> solid(t.a(), back(x, y, cos, sin), forth(x, y, cos, sin), z, size, d);
                 };
             }
         };
@@ -267,6 +288,7 @@ public final class Reader {
 
     /** A value that is the same everywhere. */
     private int plain(Value v, int depth) {
+        roots = null;   // left by an inequality that could not be read
         return value(v, Map.of(), depth);
     }
 
@@ -318,6 +340,10 @@ public final class Reader {
                 }
                 if (!Parser.FUNCTIONS.contains(c.name())) {
                     throw new Unreadable("no function is called " + c.name());
+                }
+                if (c.name().equals("sqrt") && roots != null && !nodes.neverBelowZero(args.get(0))) {
+                    roots.add(args.get(0));
+                    yield nodes.of(Op.SQRT, nodes.max(args.get(0), nodes.constant(0)));
                 }
                 yield nodes.of(Op.valueOf(c.name().toUpperCase(java.util.Locale.ROOT)), args.get(0));
             }

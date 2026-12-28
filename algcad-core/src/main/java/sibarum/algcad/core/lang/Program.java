@@ -65,4 +65,96 @@ public record Program(Shape shape, List<Double> values) {
         }
         return room[shape.root()];
     }
+
+    /** Room for {@link #over}. */
+    public Range range() {
+        int n = shape.nodes().size();
+        return new Range(new double[n], new double[n]);
+    }
+
+    /** The least and most of each node over a box. What it is over the whole box is within these, which may be further apart. */
+    public record Range(double[] low, double[] high) {
+
+        private void set(int i, double from, double to) {
+            // Not a number: nothing is known.
+            low[i] = Double.isNaN(from) ? Double.NEGATIVE_INFINITY : from;
+            high[i] = Double.isNaN(to) ? Double.POSITIVE_INFINITY : to;
+        }
+
+        private void product(int i, double a, double b, double c, double d) {
+            double ac = times(a, c);
+            double ad = times(a, d);
+            double bc = times(b, c);
+            double bd = times(b, d);
+            set(i, Math.min(Math.min(ac, ad), Math.min(bc, bd)), Math.max(Math.max(ac, ad), Math.max(bc, bd)));
+        }
+
+        /** An end that has no end is only come near to, so nothing times it is nothing. */
+        private static double times(double a, double b) {
+            return a == 0 || b == 0 ? 0 : a * b;
+        }
+
+        /** The sine from {@code a} to {@code b}, which is 1 at each {@code top + 2πn} and -1 half way between. */
+        private void wave(int i, double a, double b, double top) {
+            double at = Math.cos(a - top);
+            double to = Math.cos(b - top);
+            set(i, passes(a, b, top + Math.PI) ? -1 : Math.min(at, to), passes(a, b, top) ? 1 : Math.max(at, to));
+        }
+
+        private static boolean passes(double a, double b, double at) {
+            double turn = 2 * Math.PI;
+            return !(Math.floor((b - at) / turn) < Math.ceil((a - at) / turn));
+        }
+    }
+
+    /**
+     * No more than the distance anywhere in the box from {@code from} to {@code to}. Where it is above zero, none of the shape
+     * is in the box: unlike a distance, that holds however sharp the shape is.
+     */
+    public double over(double[] from, double[] to, Range r) {
+        double[] low = r.low();
+        double[] high = r.high();
+        List<Node> nodes = shape.nodes();
+        for (int i = 0; i < low.length; i++) {
+            Node n = nodes.get(i);
+            int a = n.a();
+            int b = n.b();
+            switch (n.op()) {
+                case CONST -> r.set(i, n.value(), n.value());
+                case SLOT -> r.set(i, values.get(a), values.get(a));
+                case X -> r.set(i, from[0], to[0]);
+                case Y -> r.set(i, from[1], to[1]);
+                case Z -> r.set(i, from[2], to[2]);
+                case ADD -> r.set(i, low[a] + low[b], high[a] + high[b]);
+                case SUB -> r.set(i, low[a] - high[b], high[a] - low[b]);
+                case MUL -> {
+                    if (a == b) {   // a square is not below zero
+                        double most = Math.max(Math.abs(low[a]), Math.abs(high[a]));
+                        double least = low[a] <= 0 && high[a] >= 0 ? 0 : Math.min(Math.abs(low[a]), Math.abs(high[a]));
+                        r.set(i, least * least, most * most);
+                    } else {
+                        r.product(i, low[a], high[a], low[b], high[b]);
+                    }
+                }
+                case DIV -> {
+                    if (low[b] <= 0 && high[b] >= 0) {
+                        r.set(i, Double.NaN, Double.NaN);
+                    } else {
+                        r.product(i, low[a], high[a], 1 / high[b], 1 / low[b]);
+                    }
+                }
+                case NEG -> r.set(i, -high[a], -low[a]);
+                case SQRT -> r.set(i, Math.sqrt(Math.max(low[a], 0)), Math.sqrt(Math.max(high[a], 0)));
+                case ABS -> r.set(i, low[a] <= 0 && high[a] >= 0 ? 0 : Math.min(Math.abs(low[a]), Math.abs(high[a])),
+                        Math.max(Math.abs(low[a]), Math.abs(high[a])));
+                case SIGN -> r.set(i, Math.signum(low[a]), Math.signum(high[a]));
+                case MIN -> r.set(i, Math.min(low[a], low[b]), Math.min(high[a], high[b]));
+                case MAX -> r.set(i, Math.max(low[a], low[b]), Math.max(high[a], high[b]));
+                case SIN -> r.wave(i, low[a], high[a], Math.PI / 2);
+                case COS -> r.wave(i, low[a], high[a], 0);
+                case EXP -> r.set(i, Math.exp(low[a]), Math.exp(high[a]));
+            }
+        }
+        return low[shape.root()];
+    }
 }

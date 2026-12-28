@@ -37,7 +37,8 @@ changing anything, and its *Asking, and showing* section before adding an intera
   says what to do instead. A new decision is a new step; a new thing the drafter knows is a component of
   `State` (its `@Withers` gives it a `with…` with nothing else to edit), not a field of `Drafter`. Something that waits
   on the person or a job is a flow (`DrawingFlows.shading` is one that waits on a job): its step holds the run or a
-  later step goes on with it. What the lines say comes back from a job (`Study`), and `State.read` says which lines it is of.
+  later step goes on with it. What the lines say comes back from a job (`Study`), and `State.read` says which lines it is of;
+  how large that is comes later, from another (`Measures`), and `State.measured` says which reading.
 - **`-core`'s `Core.java` lists its components and jobs.** The processor compiling `-gui` cannot see `-core`'s
   sources, so a component or job missing from that list is never built, with no error. Add every new one there. A
   component that takes an `Inbox` runs on the framework's logic lane and hears through it, never through `@Subscribe`.
@@ -48,8 +49,8 @@ changing anything, and its *Asking, and showing* section before adding an intera
 - **`lang/`** is pure: a `Reading` is a function of the lines. What a line about numbers means is `cott-ledger`'s to say.
 - **A number is a slot, never part of a shader.** Two drawings that differ only in their numbers have equal `Program.Shape`s, and
   dragging one makes no shader. Whatever is added to `Nodes` keeps that (`ReaderTest.aTurnedNumberIsTheSameShape`).
-- **A new `Program.Op`** goes in three places: `Program.at`, `Nodes.slope` and `Glow.field`. The first two are checked by volumes in
-  `ReaderTest`; the third only by looking.
+- **A new `Program.Op`** goes in five places: `Program.at`, `Program.over`, `Nodes.slope`, `Nodes.neverBelowZero` and `Glow.field`. The first
+  three are checked in `ReaderTest`; the last only by looking.
 - **`Ui.java`** decides nothing, and a row of it is kept and changed, never built again.
 - **`-core` builds against no widget**, so its tests need no window. Code with no `Gui` in it goes there.
 - **`Landmarks.java`** names everything an automation script may refer to. A new control a test needs to reach gets

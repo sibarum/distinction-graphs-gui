@@ -17,13 +17,13 @@ import sibarum.algcad.core.DraftMessages.BringBack;
 import sibarum.algcad.core.DraftMessages.GoTo;
 import sibarum.algcad.core.DraftMessages.LetGo;
 import sibarum.algcad.core.DraftMessages.Make;
+import sibarum.algcad.core.DraftMessages.Measured;
 import sibarum.algcad.core.DraftMessages.New;
 import sibarum.algcad.core.DraftMessages.Recall;
 import sibarum.algcad.core.DraftMessages.Recalled;
 import sibarum.algcad.core.DraftMessages.Redo;
 import sibarum.algcad.core.DraftMessages.Remove;
 import sibarum.algcad.core.DraftMessages.Step;
-import sibarum.algcad.core.DraftMessages.Studied;
 import sibarum.algcad.core.DraftMessages.Turn;
 import sibarum.algcad.core.DraftMessages.Typed;
 import sibarum.algcad.core.DraftMessages.Undo;
@@ -58,10 +58,10 @@ final class DrawingFlows {
     }
 
     /** <b>What is drawn is another shape</b>: a job makes its shader, and the last picture stays until it is there. It starts on
-     * the reading and not on the board, of which only the latest is sure to be heard. */
+     * the measuring, so that the eye knows where to look, and not on the board, of which only the latest is sure to be heard. */
     static Flow shading() {
-        return Flow.on(Studied.class)
-                .then(Studied.class, Flow.read(View.class, DrawingFlows::needs))
+        return Flow.on(Measured.class)
+                .then(Measured.class, Flow.read(View.class, DrawingFlows::needs))
                 .then(Shade.class, Flow.work(Shades.class))
                 .then(Shaded.class, Flow.tell(View.class, DrawingFlows::put))
                 .retrigger(Retrigger.MANY);
@@ -178,8 +178,8 @@ final class DrawingFlows {
         view.show(b);
     }
 
-    static Shade needs(View view, Studied s) {
-        return view.needs(s.reading());
+    static Shade needs(View view, Measured m) {
+        return view.needs(m.of().program().orElse(null));
     }
 
     static void put(View view, Shaded s) {

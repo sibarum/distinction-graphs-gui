@@ -91,12 +91,33 @@ final class Nodes {
         return a == b ? a : make(Op.MAX, a, b, 0);
     }
 
+    int abs(int a) {
+        return is(a, 1) ? a : of(Op.ABS, a);
+    }
+
     int of(Op op, int a) {
         return make(op, a, 0, 0);
     }
 
     int power(int a, int n) {
         return n == 0 ? constant(1) : n == 1 ? a : n % 2 == 0 ? power(mul(a, a), n / 2) : mul(a, power(a, n - 1));
+    }
+
+    /** Whether {@code n} can be seen to be zero or more, whatever the point and however its numbers are turned. */
+    boolean neverBelowZero(int n) {
+        boolean[] so = new boolean[n + 1];
+        for (int i = 0; i <= n; i++) {
+            Node of = nodes.get(i);
+            so[i] = switch (of.op()) {
+                case CONST -> of.value() >= 0;
+                case SQRT, ABS, EXP -> true;
+                case MUL -> of.a() == of.b() || so[of.a()] && so[of.b()];
+                case ADD, DIV, MIN -> so[of.a()] && so[of.b()];
+                case MAX -> so[of.a()] || so[of.b()];
+                case SLOT, X, Y, Z, SUB, NEG, SIGN, SIN, COS -> false;
+            };
+        }
+        return so[n];
     }
 
     /** How fast {@code n} changes along x, y and z. */
@@ -124,7 +145,7 @@ final class Nodes {
                 case SIN -> mul(of(Op.COS, of.a()), slope(of.a())[axis]);
                 case COS -> neg(mul(of(Op.SIN, of.a()), slope(of.a())[axis]));
                 case EXP -> mul(n, slope(of.a())[axis]);
-                // Only a shape is made of these, and a shape is a distance already.
+                // A shape is made of these, and is a distance already; or it is a root kept from going below zero.
                 case MIN, MAX -> slope(of.a())[axis];
             };
         }
@@ -136,7 +157,7 @@ final class Nodes {
     int distance(int n) {
         int[] s = slope(n);
         int squares = add(add(mul(s[0], s[0]), mul(s[1], s[1])), mul(s[2], s[2]));
-        return div(n, max(of(Op.SQRT, squares), constant(1e-4)));
+        return div(n, is(squares, 0) ? constant(1e-4) : max(of(Op.SQRT, squares), constant(1e-4)));
     }
 
     /** The program whose distance is {@code root}, with only the nodes it needs. */

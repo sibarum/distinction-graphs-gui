@@ -57,6 +57,8 @@ together, since a legend for keys that do nothing would be wrong.
   Ctrl+drag. It gets an FN entry in `framework-notes.md` when it is written. Shift is not free: it is *down*.
 - **Roll is one more number for the shader**: `Glow.EYE` goes from 8 to 9, the program's values move up by one in `View` and
   `GlowTechnique`, and `right` and `up` are turned by it.
+  **It does not fit as things are.** What is pushed is 32 floats, 8 for the eye and 24 for the program, which is the 128 bytes Vulkan
+  promises before 1.4. So `Program.SLOTS` goes from 24 to 23 with it, and the README and `TODO.md` say so.
 - **The eye stays the view's alone.** The drafter knows nothing of it and none of this is undone. Fit puts pan and roll back.
 - **`View.show` moves the eye's middle back to the drawing on every `Board`**, so the distance panned or strafed is kept apart from it.
   Otherwise each edit would undo the pan.

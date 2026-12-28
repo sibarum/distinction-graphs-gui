@@ -48,7 +48,8 @@ class ViewTest {
         boards = frames.hear(Board.TOPIC);
         cuts = Cuts.watch(shell.gui());
         shell.bus().publish(WindowOpened.TOPIC, new WindowOpened("main"));
-        until("the first drawing, read", b -> b.reading().drawn().equals(List.of("s")));
+        // By then the window has put the person on the last line, which would undo a click sent sooner.
+        until("the first drawing, read and measured", b -> b.reading().drawn().equals(List.of("s")) && b.extent().volume() > 0);
     }
 
     @AfterEach
@@ -142,6 +143,29 @@ class ViewTest {
         assertEquals(past + 1, b.undo().past());
         shell.bus().publish(Intent.INTENTS, new Intent(Intent.Command.UNDO));
         until("as it was", x -> text(x).equals("r + 3/5 = 1"));
+    }
+
+    /** The number is there before the volume is, which keeps what it was meanwhile and then follows. */
+    @Test
+    void aNumberDoesNotWaitForTheVolume() {
+        int line = newest().lines().get(4).id();
+        int asks = newest().lines().getLast().id();
+        Board was = until("the volume", b -> b.reading().notes().containsKey(asks));
+        double before = volume(was, asks);
+        shell.bus().publish(LineMessages.Focused.TOPIC, new LineMessages.Focused(line));
+        until("that line", b -> b.current() == line && b.numbers().size() == 2);
+        shell.bus().publish(Slider.CHANGED, new Slider.Changed("main." + Landmarks.NUMBER + line + ".0", .2f));
+        until("the volume again", b -> b.reading().notes().containsKey(asks) && volume(b, asks) != before);
+        List<Board> turned = boards.all().stream().filter(b -> b.reading().program().isPresent()
+                && !b.reading().program().get().values().equals(was.reading().program().orElseThrow().values())).toList();
+        assertEquals(before, volume(turned.getFirst(), asks), "the number came first");
+        assertEquals(was.reading().program().orElseThrow().shape(), turned.getFirst().reading().program().orElseThrow().shape());
+        assertTrue(boards.all().stream().dropWhile(b -> b != was).allMatch(b -> b.reading().notes().containsKey(asks)),
+                "and the volume never went away");
+    }
+
+    private static double volume(Board b, int line) {
+        return Double.parseDouble(b.reading().notes().get(line).text().substring(2));
     }
 
     /** New puts the drawing away, where a restart finds it, and either way back gives the same lines. */
