@@ -124,6 +124,16 @@ class ReaderTest {
         assertTrue(at(read("a: (x ≤ 1 ∪ y ≤ 1) ∩ z ≤ 1"), 5, 0, 0) < 0);
     }
 
+    /** Buttons call shapes a, b and c, and those are what a person calls a function's parameters too. */
+    @Test
+    void aParameterIsItsOwnWhateverAShapeIsCalled() {
+        Reading r = read("g(a, b): a + 2 b", "b: g(x, y) ≤ 3", "a: g(y, z) ≤ 3", "s = a ∩ b");
+        assertTrue(r.notes().values().stream().noneMatch(Reading.Note::alert), r.notes().toString());
+        assertEquals(List.of("s"), r.drawn());
+        assertEquals(0, at(r, 1, 1, 0), 1e-9);
+        assertTrue(read("g(u): u b", "b: x ≤ 1").notes().get(1).alert(), "a shape is still not a number");
+    }
+
     /** Turning a number is a table write: the shader is the same one. */
     @Test
     void aTurnedNumberIsTheSameShape() {

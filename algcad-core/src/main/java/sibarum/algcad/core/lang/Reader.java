@@ -167,7 +167,10 @@ public final class Reader {
                 if (!t.get(i).is(")") || !t.get(i + 1).is(":")) {
                     throw new Unreadable("a function is written as g(x, y): x + y");
                 }
-                functions.put(t.get(0).text(), new Function(id, params, new Parser(t, i + 2, "" + id, names).wholeValue()));
+                // In the body a parameter is itself, whatever a shape is called.
+                Set<String> others = new HashSet<>(names);
+                params.forEach(others::remove);
+                functions.put(t.get(0).text(), new Function(id, params, new Parser(t, i + 2, "" + id, others).wholeValue()));
             }
             case NUMBER -> numbers.say(text).ifPresent(why -> {
                 throw new Unreadable(why);
