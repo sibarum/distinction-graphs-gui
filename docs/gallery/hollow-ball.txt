@@ -1,0 +1,8 @@
+# Hollow ball
+g(x, y, z): sin x cos y + sin y cos z + sin z cos x
+k = 26/5
+a: x² + y² + z² ≤ 1 ∩ -7/25 ≤ g(k x, k y, k z) ≤ 7/25
+r + 3/5 = 1
+b: x² + y² ≤ r²
+s = a ∖ b
+volume(s)

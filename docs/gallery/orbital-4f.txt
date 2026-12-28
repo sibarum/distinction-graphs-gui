@@ -1,0 +1,3 @@
+# Hydrogen 4f
+f(x, y, z): x y z exp(-2 √(x² + y² + z²))
+a: abs(f(x, y, z)) ≥ 1/60

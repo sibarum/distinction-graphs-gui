@@ -3,6 +3,8 @@
 Write equations, get shapes. Each line on the left is an equation, and what they describe is drawn in the middle as you type.
 The buttons on the right write lines too, so everything on screen can be read, changed and undone as text.
 
+![algCAD with the hollow ball: its lines on the left, one of them with a slider for each number, and the shape in the middle](docs/gallery/hollow-ball.png)
+
 ```
 g(x, y, z): sin x cos y + sin y cos z + sin z cos x
 k = 26/5
@@ -16,6 +18,79 @@ volume(s)
 This is a prototype of the first artboard of its wireframes; [docs/workspace.md](docs/workspace.md) says what was decided, and
 [docs/TODO.md](docs/TODO.md) what is not done. It took the place of *Distinction Graphs*, which is under the tag
 `distinction-graphs-final`.
+
+## Gallery
+
+Each picture is the application's own window, and all that is drawn is the lines on its left. They are in
+[docs/gallery](docs/gallery), one text file for each drawing. To open one, put it in a home of its own as `drawing.txt`, so that your
+own drawing is left alone:
+
+```
+mkdir -p algcad-gui/target/look && cp docs/gallery/trefoil.txt algcad-gui/target/look/drawing.txt
+mvn compile exec:exec -Dapp.jvmArgs=-Dalgcad.home=target/look
+```
+
+### Electron clouds
+
+A wave function is one line, and the cloud is where it is strong enough: `abs(f(x, y, z)) ≥ 20`. Drag that number and the cloud
+swells or shrinks. Walls are see-through here, so what is usually hidden inside can be seen.
+
+**Hydrogen 4d (z²)** · [lines](docs/gallery/orbital-4d.txt). Two lobes and a ring, as in every chemistry book, and inside them a
+smaller copy of the same thing. The wave changes sign 12 Bohr radii out, and the copy is what lies within. The walls hold about
+half of the electron.
+
+![Two glowing lobes, one above and one below a ring, with a smaller set of lobes and ring inside](docs/gallery/orbital-4d.png)
+
+**Hydrogen 4f (xyz)** · [lines](docs/gallery/orbital-4f.txt). Eight lobes toward the corners of a cube, from `x y z` and a fading
+`exp`. The wave is zero on all three planes between them. This too is about half of the electron.
+
+![Eight egg-shaped lobes at the corners of a cube](docs/gallery/orbital-4f.png)
+
+**Benzene** · [lines](docs/gallery/benzene.txt). Six carbon atoms in a ring, 1.39 Å apart, each with one p orbital, added up. They run
+together into two rings, above and below the atoms: the lowest of the molecule's π orbitals, in the simplest model of it.
+
+![Two six-lobed rings, one floating above the other](docs/gallery/benzene.png)
+
+### Tessarines
+
+A tessarine is `a + b i + c j + d k` with `i² = -1`, `j² = 1` and `k = i j`, and the order of multiplying does not matter. Each is
+really two complex numbers side by side, `p = (a + c) + (b + d) i` and `m = (a - c) + (b - d) i`, and multiplying multiplies each on
+its own. Four numbers are one too many to draw. So, but for the Mandelbrot set, these take the tessarines of length one, which are a
+sphere in four dimensions, and flatten it into space as a map flattens the globe (stereographic projection).
+
+**Where tessarines cannot divide** · [lines](docs/gallery/hopf-link.txt). Some tessarines that are not zero still cannot be divided by:
+those with `p = 0` or `m = 0`. Among those of length one, each kind is a circle, and **the two circles are linked**. The tubes
+are the tessarines that come close to it. Drag `1/8` up toward `1` and they swell until they meet, on a torus. If one shape should
+stand for the tessarines, we suggest this one: the link is a famous one (Hopf's), but we have not found it drawn as this.
+
+![Two linked glowing tubes](docs/gallery/hopf-link.png)
+
+**The powers of one tessarine** · [lines](docs/gallery/trefoil.txt). Take the tessarine with `p = e³ⁱ` and `m = e²ⁱ`, and raise it to every
+power, fractions too. The path goes round one way three times while it goes round the other way twice, and closes as a trefoil knot.
+Its equation is only `p² = m³`.
+
+![A trefoil knot seen from above](docs/gallery/trefoil.png)
+
+**The 25 fifth roots of one** · [lines](docs/gallery/roots-of-one.txt), [joined](docs/gallery/roots-joined.txt). One has five fifth roots
+among the complex numbers. Among the tessarines it has 25, five choices for `p` times five for `m`, and they lie in a grid on a torus.
+Those far from the middle look larger only because of the flattening. Make the `2` a little more than `4` and the beads join into a net with
+25 holes.
+
+| `≤ 2` | `≤ 22/5` |
+| --- | --- |
+| ![Separate beads arranged round a torus](docs/gallery/roots-of-one.png) | ![The beads grown together into a net with holes](docs/gallery/roots-joined.png) |
+
+**The tessarine Mandelbrot set** · [lines](docs/gallery/mandelbrot.txt). `z² + c`, repeated, with tessarines for `z` and `c`, five
+steps in, where `c = x + y i + z j`. It is two Mandelbrot sets, each stretched into a long bar, where the bars cross. The
+picture looks along one bar, so its outline is the usual set standing on end. Those who study it call this slice the
+*Arrowheadbrot* ([Vallières and Rochon](https://arxiv.org/abs/2107.04016)).
+
+![An arrowhead shape whose outline is the early Mandelbrot set](docs/gallery/mandelbrot.png)
+
+**A Klein bottle** · [lines](docs/gallery/klein-bottle.txt). Where `p² m` has no real part. This surface has one side only, and passes
+through itself. It is one of a family of soap-film surfaces that Blaine Lawson found in the four-dimensional sphere in 1970.
+
+![A see-through surface of two bulbs that passes through itself](docs/gallery/klein-bottle.png)
 
 ## Run it
 

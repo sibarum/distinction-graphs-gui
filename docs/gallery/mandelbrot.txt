@@ -1,0 +1,11 @@
+# The tessarine Mandelbrot set
+a2(x, y): x² - y² + x
+b2(x, y): 2 x y + y
+a3(x, y): a2(x, y)² - b2(x, y)² + x
+b3(x, y): 2 a2(x, y) b2(x, y) + y
+a4(x, y): a3(x, y)² - b3(x, y)² + x
+b4(x, y): 2 a3(x, y) b3(x, y) + y
+a5(x, y): a4(x, y)² - b4(x, y)² + x
+b5(x, y): 2 a4(x, y) b4(x, y) + y
+m(x, y): √(a5(x, y)² + b5(x, y)²)
+a: m(x + z, y) ≤ 2 ∩ m(x - z, y) ≤ 2

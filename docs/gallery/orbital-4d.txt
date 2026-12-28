@@ -1,0 +1,4 @@
+# Hydrogen 4d
+r(x, y, z): 8 √(x² + y² + z²)
+f(x, y, z): (12 - r(x, y, z)) (3 (8 z)² - r(x, y, z)²) exp(-r(x, y, z)/4)
+a: abs(f(x, y, z)) ≥ 20

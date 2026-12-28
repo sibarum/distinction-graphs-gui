@@ -1,0 +1,4 @@
+# The powers of one tessarine
+f(u, v, w, t): (u² - v² - w³ + 3 w t²)² + (2 u v - 3 w² t + t³)²
+g(x, y, z, k): f(√8 z/k, √2 (k - 2)/k, √8 x/k, √8 y/k)
+a: g(x, y, z, 1 + x² + y² + z²) ≤ 1/3
