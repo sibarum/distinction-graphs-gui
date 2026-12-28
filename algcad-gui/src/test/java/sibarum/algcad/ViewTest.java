@@ -111,9 +111,13 @@ class ViewTest {
     }
 
     private String kept() {
+        return kept("drawing.txt");
+    }
+
+    private String kept(String name) {
         try (var files = Files.walk(home)) {
-            Path file = files.filter(p -> p.endsWith("drawing.txt")).findFirst().orElse(null);
-            return file == null ? "" : Files.readString(file);
+            Path file = files.filter(p -> p.endsWith(name)).findFirst().orElse(null);
+            return file == null ? "none" : Files.readString(file);
         } catch (java.io.IOException e) {
             return "";
         }
@@ -138,6 +142,66 @@ class ViewTest {
         assertEquals(past + 1, b.undo().past());
         shell.bus().publish(Intent.INTENTS, new Intent(Intent.Command.UNDO));
         until("as it was", x -> text(x).equals("r + 3/5 = 1"));
+    }
+
+    /** New puts the drawing away, where a restart finds it, and either way back gives the same lines. */
+    @Test
+    void newIsUndoneAndBroughtBack() throws Exception {
+        String was = lines(newest());
+        press(Landmarks.SHEET_NEW);
+        Board b = until("nothing", x -> x.blank() && x.reading().program().isEmpty());
+        assertEquals(1, b.lines().size());
+        assertEquals("hollow ball", b.previous());
+        frames.until("the old one kept", () -> kept("previous.txt").equals(was) && kept().isEmpty());
+        press(Landmarks.SHEET_NEW);   // nothing is put away in its place
+        shell.bus().publish(Intent.INTENTS, new Intent(Intent.Command.UNDO));
+        assertEquals(null, until("it back, undone", x -> lines(x).equals(was)).previous());
+        press(Landmarks.SHEET_NEW);
+        until("nothing again", Board::blank);
+        press(Landmarks.SHEET_BRING_BACK);
+        until("it back", x -> lines(x).equals(was) && x.reading().drawn().equals(List.of("s")));
+        frames.until("and kept", () -> kept().equals(was));
+    }
+
+    /** The next run opens on the empty drawing, and still has the one before. */
+    @Test
+    void whatWasPutAwayIsThereNextTime() throws Exception {
+        String was = lines(newest());
+        press(Landmarks.SHEET_NEW);
+        frames.until("both kept", () -> kept("previous.txt").equals(was) && kept().isEmpty());
+        assertEquals(List.of(), cuts.found());
+        cuts.close();
+        shell.disposer().close();
+        shell = VexelApplication.tree(wiring = new AlgCadAppWiring(), new String[0]);
+        frames = VexelApplication.frames(shell);
+        boards = frames.hear(Board.TOPIC);
+        cuts = Cuts.watch(shell.gui());
+        shell.bus().publish(WindowOpened.TOPIC, new WindowOpened("main"));
+        until("the old one offered", b -> b.blank() && "hollow ball".equals(b.previous()));
+        press(Landmarks.SHEET_BRING_BACK);
+        until("it back", x -> lines(x).equals(was));
+    }
+
+    private static String lines(Board b) {
+        return String.join("\n", b.lines().stream().map(l -> l.text()).toList());
+    }
+
+    @Test
+    void aLineIsAddedAtTheEndAndAnyLineRemoved() {
+        int first = newest().lines().getFirst().id();
+        int second = newest().lines().get(1).id();
+        shell.gui().focus(wiring.ui().field(first).node());
+        until("the first line", b -> b.current() == first);
+        press(Landmarks.SHEET_ADD);
+        Board b = until("a line", x -> x.lines().size() == 9);
+        assertEquals("", b.lines().getLast().text());
+        assertEquals(b.lines().getLast().id(), b.current());
+        press(Landmarks.REMOVE + second);
+        Board c = until("another gone", x -> x.lines().size() == 8);
+        assertTrue(c.lines().stream().noneMatch(l -> l.id() == second));
+        assertEquals(b.current(), c.current(), "the person stays where they were");
+        press(Landmarks.REMOVE + c.current());
+        until("the new one gone", x -> x.lines().size() == 7 && x.current() == x.lines().getLast().id());
     }
 
     @Test

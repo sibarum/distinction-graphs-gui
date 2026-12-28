@@ -11,10 +11,13 @@ import sibarum.algcad.Intent.Command;
 import sibarum.algcad.LineMessages.Focused;
 import sibarum.algcad.LineMessages.Stepped;
 import sibarum.algcad.core.Board;
+import sibarum.algcad.core.DraftMessages.Add;
 import sibarum.algcad.core.DraftMessages.After;
+import sibarum.algcad.core.DraftMessages.BringBack;
 import sibarum.algcad.core.DraftMessages.GoTo;
 import sibarum.algcad.core.DraftMessages.LetGo;
 import sibarum.algcad.core.DraftMessages.Make;
+import sibarum.algcad.core.DraftMessages.New;
 import sibarum.algcad.core.DraftMessages.Recall;
 import sibarum.algcad.core.DraftMessages.Recalled;
 import sibarum.algcad.core.DraftMessages.Redo;
@@ -42,6 +45,8 @@ final class DrawingFlows {
     static final String LINES = MAIN + Landmarks.LINE + "*";
     static final String NUMBERS = MAIN + Landmarks.NUMBER + "*";
     static final String MAKES = MAIN + Landmarks.MAKE + "*";
+    static final String SHEETS = MAIN + Landmarks.SHEET + "*";
+    static final String REMOVES = MAIN + Landmarks.REMOVE + "*";
     static final String DOES = MAIN + Landmarks.DO + "*";
 
     private DrawingFlows() {
@@ -127,6 +132,24 @@ final class DrawingFlows {
                 .retrigger(Retrigger.MANY);
     }
 
+    /** <b>Another drawing</b>, the last one back, or another line under these. */
+    static Flow arranging() {
+        return Flow.on(Button.Pressed.class, SHEETS)
+                .then(Button.Pressed.class, Flow.decide(DrawingFlows::arrange))
+                .then(New.class, Flow.step(State.class, Drafter::begin))
+                .or(BringBack.class, Flow.step(State.class, Drafter::bringBack))
+                .or(Add.class, Flow.step(State.class, Drafter::add))
+                .retrigger(Retrigger.MANY);
+    }
+
+    /** <b>The button at the end of a line</b>: it goes. */
+    static Flow removing() {
+        return Flow.on(Button.Pressed.class, REMOVES)
+                .then(Button.Pressed.class, Flow.decide(DrawingFlows::remove))
+                .then(Remove.class, Flow.step(State.class, Drafter::remove))
+                .retrigger(Retrigger.MANY);
+    }
+
     /** <b>A button that does something else</b>, which is the view's: undoing goes by way of the window's history. */
     static Flow pressing() {
         return Flow.on(Button.Pressed.class, DOES)
@@ -198,13 +221,26 @@ final class DrawingFlows {
         return new Make(Making.valueOf(p.button().substring(MAIN.length() + Landmarks.MAKE.length()).toUpperCase(Locale.ROOT)));
     }
 
+    static Object arrange(Button.Pressed p) {
+        return switch (p.button().substring(MAIN.length())) {
+            case Landmarks.SHEET_NEW -> new New();
+            case Landmarks.SHEET_BRING_BACK -> new BringBack();
+            case Landmarks.SHEET_ADD -> new Add();
+            default -> null;
+        };
+    }
+
+    static Remove remove(Button.Pressed p) {
+        return new Remove(Integer.parseInt(p.button().substring(MAIN.length() + Landmarks.REMOVE.length())));
+    }
+
     static void pressed(View view, Button.Pressed p) {
         view.asked(Command.valueOf(p.button().substring(MAIN.length() + Landmarks.DO.length()).toUpperCase(Locale.ROOT).replace('-', '_')));
     }
 
     static Object asks(Intent i) {
         return switch (i.command()) {
-            case REMOVE -> new Remove();
+            case REMOVE -> new Remove(Remove.HERE);
             case UNDO -> new Undo();
             case REDO -> new Redo();
             default -> null;

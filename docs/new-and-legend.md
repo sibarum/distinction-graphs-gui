@@ -1,8 +1,8 @@
 # Scope: the New button, and the controls legend
 
 Scoped 2026-12-28 from artboards 12 (*New scene*) and 13 (*Display options*) of the
-[Equation CAD wireframes](https://claude.ai/artifact/SzopTq6MH5EJwCE5FPCa6q). **On hold: proposed, not agreed, and nothing is built.**
-Both change a feature's messages, and New changes `Board`, so each needs a yes first.
+[Equation CAD wireframes](https://claude.ai/artifact/SzopTq6MH5EJwCE5FPCa6q). **New is built, 2026-12-28. The legend is on
+hold: proposed, not agreed, and nothing of it is built.** It changes a feature's messages, so it needs a yes first.
 
 Two slices, New first. Neither needs the other.
 
@@ -30,6 +30,9 @@ Two slices, New first. Neither needs the other.
 | `DrawingFlows`, `Ui`, `Landmarks` | the two buttons, the header row and their names |
 
 **Done when** New, quit, start again and Bring back gives the old lines, and New then Undo does too.
+
+**Built with it:** *Add a line* under the lines, and a bin at the end of each. Enter and Ctrl+D did both already, and nothing on screen
+said so. New is a word with no icon, as the buttons beside it are.
 
 ## 2. The controls legend
 

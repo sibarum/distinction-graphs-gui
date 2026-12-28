@@ -26,8 +26,21 @@ public final class DraftMessages {
     public record Step(int line, int by) {
     }
 
-    /** Take away the line the person is on. */
-    public record Remove() {
+    /** Begin a line after the last. */
+    public record Add() {
+    }
+
+    /** Take away this line, or with {@link #HERE} the one the person is on. */
+    public record Remove(int line) {
+        public static final int HERE = 0;
+    }
+
+    /** Begin another drawing. This one can be brought back. */
+    public record New() {
+    }
+
+    /** Go back to the drawing the last {@link New} put away. */
+    public record BringBack() {
     }
 
     /** Write what a button writes. */
@@ -69,14 +82,18 @@ public final class DraftMessages {
 
     public static final Topic<Recall> RECALL_TOPIC = Topic.edge(Recall.class);
 
-    /** @param lines what was kept, or null when nothing was; @param problem why it could not be read, or empty */
-    public record Recalled(String lines, String problem) {
+    /**
+     * @param lines    what was kept, or null when nothing was
+     * @param previous the drawing before it, or empty
+     * @param problem  why it could not be read, or empty
+     */
+    public record Recalled(String lines, String previous, String problem) {
     }
 
     public static final Topic<Recalled> RECALLED_TOPIC = Topic.edge(Recalled.class);
 
-    /** Keep this ({@link Keeps}). */
-    public record Keep(String lines) {
+    /** Keep this ({@link Keeps}). @param previous the drawing before it, or null when that is kept already */
+    public record Keep(String lines, String previous) {
     }
 
     public static final Topic<Keep> KEEP_TOPIC = Topic.edge(Keep.class);

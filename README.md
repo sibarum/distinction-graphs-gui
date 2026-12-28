@@ -112,7 +112,11 @@ groups the button with other Java programs, and pinning it pins Java. The native
 - **Combine** takes the last two shapes drawn, and **Transform** the one on your line, or else the last. Each writes a line.
 - **Signs**: type `\cap` ∩, `\cup` ∪, `\cut` ∖, `\sqrt` √, `<=` ≤, `>=` ≥, `^2` ², `^3` ³.
 
-The drawing is kept as you go, as its own text, in `~/.algcad/drawing.txt`.
+- **Add a line** puts one under the last, and the **bin** at the end of a line takes that line away.
+- **New** begins another drawing. While that one is empty, **Bring back** returns to the one before, as Undo does.
+
+The drawing is kept as you go, as its own text, in `~/.algcad/drawing.txt`. The one before it is in `previous.txt` beside it, so it can
+be brought back in a later run too. There is only the one: the next **New** writes over it, unless what it puts away is empty.
 
 | Keys | Does |
 | --- | --- |

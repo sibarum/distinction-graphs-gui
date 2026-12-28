@@ -4,12 +4,15 @@ import dev.vexelray.runtime.api.Component;
 import dev.vexelray.runtime.api.Hears;
 import dev.vexelray.runtime.api.Publishes;
 import dev.vexelray.runtime.api.Withers;
+import sibarum.algcad.core.DraftMessages.Add;
 import sibarum.algcad.core.DraftMessages.After;
+import sibarum.algcad.core.DraftMessages.BringBack;
 import sibarum.algcad.core.DraftMessages.GoTo;
 import sibarum.algcad.core.DraftMessages.Keep;
 import sibarum.algcad.core.DraftMessages.Kept;
 import sibarum.algcad.core.DraftMessages.LetGo;
 import sibarum.algcad.core.DraftMessages.Make;
+import sibarum.algcad.core.DraftMessages.New;
 import sibarum.algcad.core.DraftMessages.Read;
 import sibarum.algcad.core.DraftMessages.Recalled;
 import sibarum.algcad.core.DraftMessages.Redo;
@@ -80,6 +83,10 @@ public final class Drafter {
             return lines.get(index());
         }
 
+        boolean blank() {
+            return lines.stream().allMatch(l -> l.text().isBlank());
+        }
+
         String text() {
             return lines.stream().map(Line::text).collect(Collectors.joining("\n"));
         }
@@ -96,14 +103,16 @@ public final class Drafter {
      * @param mosts   what the sliders of the current line end at
      * @param kept    what was last sent to be kept, or null before anything may be
      * @param writing whether a write is out
+     * @param previous the drawing the last {@link New} put away, or empty
+     * @param keptPrevious that, as last sent to be kept, or null when that failed
      */
     @Withers
     public record State(Sheet sheet, int last, List<Sheet> past, List<Sheet> next, String run, long era, long steps, long made,
                         long read, long out, Reading reading, Extent extent, List<Integer> mosts, String kept, boolean writing,
-                        String message, long heard) implements DrafterStateWithers {
+                        String previous, String keptPrevious, String message, long heard) implements DrafterStateWithers {
 
         public static final State INITIAL = new State(new Sheet(List.of(new Line(1, "")), 1), 1, List.of(), List.of(), "", 0, 0,
-                0, -1, -1, Reading.NOTHING, Extent.NOTHING, List.of(), null, false, "", 0);
+                0, -1, -1, Reading.NOTHING, Extent.NOTHING, List.of(), null, false, "", "", "", 0);
 
         public State {
             past = List.copyOf(past);
@@ -116,7 +125,8 @@ public final class Drafter {
             boolean known = numbers.size() == mosts.size();
             return new Board(sheet.lines(), sheet.current(), IntStream.range(0, numbers.size())
                     .mapToObj(i -> new Board.Number(numbers.get(i), known ? mosts.get(i) : numbers.get(i).most())).toList(),
-                    reading, extent, new Board.Undoable(era, steps, past.size(), next.size()), message, heard);
+                    reading, extent, new Board.Undoable(era, steps, past.size(), next.size()), message,
+                    sheet.blank() && !previous.isEmpty() ? Board.name(previous.lines()) : null, heard);
         }
     }
 
@@ -138,8 +148,9 @@ public final class Drafter {
             now = now.withOut(now.made());
         }
         if (!now.writing() && now.kept() != null && !now.kept().equals(now.sheet().text())) {
-            out.send(DraftMessages.KEEP_TOPIC, new Keep(now.sheet().text()));
-            now = now.withKept(now.sheet().text()).withWriting(true);
+            boolean known = now.previous().isEmpty() || now.previous().equals(now.keptPrevious());
+            out.send(DraftMessages.KEEP_TOPIC, new Keep(now.sheet().text(), known ? null : now.previous()));
+            now = now.withKept(now.sheet().text()).withKeptPrevious(now.previous()).withWriting(true);
         }
         out.send(Board.TOPIC, now.board());
         return now;
@@ -156,7 +167,9 @@ public final class Drafter {
     }
 
     private static State kept(State s, Kept k, Out out) {
-        return shown(s.withWriting(false).withMessage(k.problem()), out);
+        // What was put away is sent again with the next write, if this one may not have kept it.
+        return shown(s.withWriting(false).withMessage(k.problem())
+                .withKeptPrevious(k.problem().isEmpty() ? s.keptPrevious() : null), out);
     }
 
     /** The sheet is now {@code next}. It is undone with the change before when both are part of {@code run}, unless that is empty. */
@@ -178,14 +191,39 @@ public final class Drafter {
     // ------------------------------------------------------------------ the steps
 
     public static State recalled(State s, Recalled r, Out out) {
-        List<Line> lines = new ArrayList<>();
-        for (String text : (r.lines() == null ? HOLLOW_BALL : r.lines()).split("\n", -1)) {
-            lines.add(new Line(lines.size() + 1, text.replace("\r", "")));
-        }
-        Sheet sheet = new Sheet(lines, lines.size());
+        Sheet sheet = sheet(r.lines() == null ? HOLLOW_BALL : r.lines(), 0);
         // What could not be read is not written over.
-        return shown(measured(s.withSheet(sheet).withLast(lines.size()).withMade(s.made() + 1).withEra(s.era() + 1)
+        return shown(measured(s.withSheet(sheet).withLast(sheet.current()).withMade(s.made() + 1).withEra(s.era() + 1)
+                .withPrevious(r.previous()).withKeptPrevious(r.previous())
                 .withKept(r.problem().isEmpty() ? sheet.text() : null).withMessage(r.problem())), out);
+    }
+
+    /** The lines of {@code text}, with ids after {@code last}, on the last of them. */
+    private static Sheet sheet(String text, int last) {
+        List<Line> lines = new ArrayList<>();
+        for (String line : text.split("\n", -1)) {
+            lines.add(new Line(last + lines.size() + 1, line.replace("\r", "")));
+        }
+        return new Sheet(lines, last + lines.size());
+    }
+
+    /** Another drawing, with nothing in it. What is put away with nothing written on it is not worth bringing back. */
+    public static State begin(State s, New n, Out out) {
+        if (s.sheet().blank() && s.sheet().lines().size() == 1) {
+            return shown(s, out);
+        }
+        State now = s.sheet().blank() ? s : s.withPrevious(s.sheet().text());
+        return shown(replaced(now, ""), out);
+    }
+
+    public static State bringBack(State s, BringBack b, Out out) {
+        return s.previous().isEmpty() || !s.sheet().blank() ? s : shown(replaced(s, s.previous()), out);
+    }
+
+    /** Every line is another, so none has the id of one that was here: undone, those come back. */
+    private static State replaced(State s, String text) {
+        Sheet sheet = sheet(text, s.last());
+        return measured(changed(s, sheet, "").withLast(sheet.current()));
     }
 
     public static State typed(State s, Typed t, Out out) {
@@ -198,6 +236,11 @@ public final class Drafter {
     /** Enter: a line after this one. */
     public static State after(State s, After a, Out out) {
         return shown(measured(adding(s.withSheet(s.sheet().on(a.line())), "")), out);
+    }
+
+    /** A line after all of them. */
+    public static State add(State s, Add a, Out out) {
+        return shown(measured(adding(s.withSheet(s.sheet().on(s.sheet().lines().getLast().id())), "")), out);
     }
 
     private static State adding(State s, String text) {
@@ -219,13 +262,18 @@ public final class Drafter {
 
     public static State remove(State s, Remove r, Out out) {
         Sheet here = s.sheet();
+        int line = r.line() == Remove.HERE ? here.current() : r.line();
+        if (here.lines().stream().noneMatch(l -> l.id() == line)) {
+            return s;   // pressed twice, before the first was shown
+        }
         if (here.lines().size() == 1) {
-            return shown(measured(changed(s, here.saying(here.current(), ""), "")), out);
+            return shown(measured(changed(s, here.saying(line, ""), "")), out);
         }
         List<Line> left = new ArrayList<>(here.lines());
-        int i = here.index();
+        int i = here.on(line).index();
         left.remove(i);
-        return shown(measured(changed(s, new Sheet(left, left.get(Math.max(0, i - 1)).id()), "")), out);
+        int on = line == here.current() ? left.get(Math.max(0, i - 1)).id() : here.current();
+        return shown(measured(changed(s, new Sheet(left, on), "")), out);
     }
 
     /** A button: its line is written after the one the person is on, or in its place when that is empty. */

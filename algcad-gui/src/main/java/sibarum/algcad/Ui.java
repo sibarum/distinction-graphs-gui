@@ -10,9 +10,13 @@ import dev.vexelray.gui.core.input.Shortcut;
 import dev.vexelray.gui.core.layout.LayoutEnums.AlignItems;
 import dev.vexelray.gui.core.layout.LayoutEnums.Direction;
 import dev.vexelray.gui.core.layout.Length;
+import dev.vexelray.gui.core.layout.NodeLayout;
 import dev.vexelray.gui.core.style.Role;
+import dev.vexelray.gui.core.text.Ellipsis;
 import dev.vexelray.gui.core.text.Span;
+import dev.vexelray.gui.icons.Icon;
 import dev.vexelray.gui.widget.Button;
+import dev.vexelray.gui.widget.IconButton;
 import dev.vexelray.gui.widget.Slider;
 import dev.vexelray.gui.widget.StatusBar;
 import dev.vexelray.gui.widget.TextField;
@@ -69,7 +73,11 @@ final class Ui {
     private final StatusBar status;
     private final Keyed<Line> lines;
     private final Map<Integer, Row> rows = new HashMap<>();
+    /** Those and the ones still fading out: a line undone back in that time gets its old node, and so its old row. */
+    private final Map<Node, Row> built = new HashMap<>();
     private final Map<Making, Button> makes = new HashMap<>();
+    private final Node name;
+    private final Button bringBack;
     private final Button undo;
     private final Button redo;
     private final Node picture;
@@ -86,12 +94,21 @@ final class Ui {
         gui.landmark(Landmarks.STATUS_DRAWN, status.slot(Landmarks.STATUS_DRAWN));
         gui.landmark(Landmarks.STATUS_MESSAGE, status.slot(Landmarks.STATUS_MESSAGE));
 
-        Node list = gui.column().width(Length.FILL).height(Length.grow(1)).gap(Length.rem(.15f)).padding(Length.rem(.4f))
-                .alignItems(AlignItems.STRETCH).scroll(false, true);
-        lines = list.keyed(Line::id, this::line);
+        name = gui.text("").fontWeight(600).textColor(Role.INK).width(Length.grow(1)).wordWrap(false).ellipsis(Ellipsis.END);
+        gui.landmark(Landmarks.NAME, name);
+        Node header = gui.row().width(Length.FILL).gap(Length.rem(.5f)).padding(Length.ZERO, Length.rem(.4f)).alignItems(AlignItems.CENTER)
+                .scroll(false, false).children(name, button(Landmarks.SHEET_NEW, "New", Button.Kind.SECONDARY).node());
+        Node all = gui.column().width(Length.FILL).gap(Length.rem(.15f)).alignItems(AlignItems.STRETCH).scroll(false, false);
+        lines = all.keyed(Line::id, this::line);
+        bringBack = button(Landmarks.SHEET_BRING_BACK, "", Button.Kind.SECONDARY);
+        bringBack.node().visible(false);
+        Node under = gui.row().width(Length.FILL).gap(Length.rem(.5f)).padding(Length.rem(.4f), Length.rem(1.8f)).scroll(false, false)
+                .children(button(Landmarks.SHEET_ADD, "Add a line", Button.Kind.SECONDARY).node(), bringBack.node());
+        Node list = gui.column().width(Length.FILL).height(Length.grow(1)).padding(Length.rem(.4f))
+                .alignItems(AlignItems.STRETCH).scroll(false, true).children(all, under);
         Node left = gui.column().width(Length.rem(37.5f)).height(Length.FILL).padding(Length.rem(.6f)).gap(Length.rem(.5f))
                 .alignItems(AlignItems.STRETCH).background(Role.CHROME).scroll(false, false)
-                .children(list, note("Type \\cap ∩   \\cup ∪   \\cut ∖   <= ≤   ^2 ²").padding(Length.rem(.4f)));
+                .children(header, list, note("Type \\cap ∩   \\cup ∪   \\cut ∖   <= ≤   ^2 ²").padding(Length.rem(.4f)));
 
         undo = button(Intent.Command.UNDO.landmark(), "Undo", Button.Kind.SECONDARY);
         redo = button(Intent.Command.REDO.landmark(), "Redo", Button.Kind.SECONDARY);
@@ -185,17 +202,23 @@ final class Ui {
         gui.claim(field.node(), Shortcut.of(Key.UP), ClaimScope.FOCUSED, stepped, new Stepped(l.id(), -1));
         gui.claim(field.node(), Shortcut.of(Key.DOWN), ClaimScope.FOCUSED, stepped, new Stepped(l.id(), 1));
         Node number = gui.text("").textSize(SMALL).textColor(Role.FAINT).width(Length.rem(1.4f));
+        IconButton remove = new IconButton(gui, Icon.TRASH, "Remove the line").name(Landmarks.REMOVE + l.id())
+                .size(Length.rem(1.8f), Length.rem(1)).ink(Role.FAINT);
+        // Tab goes from line to line. The keys for this are Ctrl+D.
+        gui.focusable(remove.node(), false);
+        gui.landmark(Landmarks.REMOVE + l.id(), remove.node());
         Node note = note("").visible(false);
         gui.landmark(Landmarks.NOTE + l.id(), note);
         Node under = gui.column().width(Length.FILL).gap(Length.rem(.35f)).alignItems(AlignItems.STRETCH);
         Row row = new Row(field, number, note, under);
         row.text = l.text();
-        rows.put(l.id(), row);
-        return gui.column().width(Length.FILL).gap(Length.rem(.25f)).alignItems(AlignItems.STRETCH).children(
+        Node whole = gui.column().width(Length.FILL).gap(Length.rem(.25f)).alignItems(AlignItems.STRETCH).children(
                 gui.row().width(Length.FILL).gap(Length.rem(.4f)).alignItems(AlignItems.CENTER).scroll(false, false)
-                        .children(number, field.node()),
+                        .children(number, field.node(), remove.node()),
                 gui.column().width(Length.FILL).padding(Length.ZERO, Length.rem(2.2f)).alignItems(AlignItems.STRETCH)
                         .gap(Length.rem(.35f)).children(note, under));
+        built.put(whole, row);
+        return whole;
     }
 
     private Node slide(Row row, Slide s) {
@@ -214,9 +237,12 @@ final class Ui {
      * @param dragging the slider being dragged, which shows where the pointer is and not where the drawing is
      */
     void show(Board b, boolean behind, String dragging) {
-        // The first remark is what the drawing is called.
-        titleBar.title(b.lines().stream().map(l -> l.text().strip()).filter(t -> t.startsWith("#")).findFirst()
-                .map(t -> t.replaceFirst("^#+\\s*", "")).orElse(""));
+        titleBar.title(b.name());
+        name.text(b.name().isEmpty() ? "untitled" : b.name());
+        if (b.previous() != null) {
+            bringBack.label("Bring back " + (b.previous().isEmpty() ? "the last drawing" : shortened(b.previous())));
+        }
+        bringBack.node().visible(b.previous() != null);
         Set<String> shapes = new HashSet<>();
         Set<String> functions = new HashSet<>();
         for (Line l : b.lines()) {
@@ -226,26 +252,33 @@ final class Ui {
                 (kind == Reading.Kind.SHAPE ? shapes : functions).add(m.group(1));
             }
         }
-        rows.keySet().removeIf(id -> b.lines().stream().noneMatch(l -> l.id() == id));
+        boolean gone = rows.keySet().removeIf(id -> b.lines().stream().noneMatch(l -> l.id() == id));
         int[] n = {0};
-        lines.reconcile(b.lines(), (l, node) -> show(b, l, rows.get(l.id()), ++n[0], behind, dragging, shapes, functions));
+        lines.reconcile(b.lines(), (l, node) -> {
+            Row row = built.get(node);
+            rows.put(l.id(), row);
+            show(b, l, row, ++n[0], behind, dragging, shapes, functions);
+        });
+        built.entrySet().removeIf(e -> !rows.containsValue(e.getValue()) && e.getKey().layout() == NodeLayout.ABSENT);
         makes.forEach((m, button) -> button.enabled(b.reading().drawn().stream().filter(d -> !d.startsWith("#")).count() >= m.takes));
         undo.enabled(b.undo().past() > 0);
         redo.enabled(b.undo().next() > 0);
         List<String> drawn = b.reading().drawn().stream().map(d -> d.startsWith("#") ? "a shape with no name" : d).toList();
-        status.text(Landmarks.STATUS_DRAWN, drawn.isEmpty() ? b.reading().program().isPresent() ? "Drawn: what could last be read" : "Nothing drawn" : "Drawn: " + String.join(", ", drawn));
+        status.text(Landmarks.STATUS_DRAWN, b.blank() ? "Nothing to draw yet" : drawn.isEmpty() ? b.reading().program().isPresent() ? "Drawn: what could last be read" : "Nothing drawn" : "Drawn: " + String.join(", ", drawn));
         status.text(Landmarks.STATUS_MESSAGE, b.message());
-        // Only when the drafter moved the person somewhere, never because a click has not reached it yet.
-        if (b.current() != current) {
+        // Only when the drafter moved the person somewhere, or took a line away under the pointer, never because a click has
+        // not reached it yet.
+        if (b.current() != current || gone) {
             current = b.current();
             gui.focus(rows.get(current).field.node());
         }
     }
 
+    private static String shortened(String name) {
+        return name.length() <= 30 ? name : name.substring(0, 29).stripTrailing() + Ellipsis.MARK;
+    }
+
     private void show(Board b, Line l, Row row, int n, boolean behind, String dragging, Set<String> shapes, Set<String> functions) {
-        if (row == null) {
-            return;
-        }
         row.number.text("" + n);
         if (!behind && !l.text().equals(row.text)) {
             row.text = l.text();

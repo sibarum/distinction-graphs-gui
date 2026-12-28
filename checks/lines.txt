@@ -1,0 +1,33 @@
+# Lines added and taken away by their buttons, another drawing begun, and the last one brought back. Run as draw.txt says.
+await status.drawn Drawn: s
+settle
+shot target/shots/8-lines.png
+click sheet.add
+settle
+type c: x² + y² ≤ 1/9
+await status.drawn Drawn: s, c
+settle
+shot target/shots/9-added.png
+click remove.8
+settle
+# the keyboard is still in the line that was typed in
+type 9
+await line.9 1/99
+click remove.9
+await status.drawn Drawn: s
+click sheet.new
+await status.drawn Nothing to draw yet
+settle
+shot target/shots/10-new.png
+click make.ball
+await status.drawn Drawn: a
+settle
+shot target/shots/11-begun.png
+key CTRL+Z
+await status.drawn Nothing to draw yet
+settle
+click sheet.bring-back
+await status.drawn Drawn: s
+settle
+shot target/shots/12-back.png
+frames worst 5

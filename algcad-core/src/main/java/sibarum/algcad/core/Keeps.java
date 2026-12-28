@@ -27,13 +27,21 @@ public final class Keeps {
         Path file = Recalls.file(settings);
         try {
             Files.createDirectories(file.getParent());
-            Path beside = file.resolveSibling("drawing.txt.new");
-            Files.writeString(beside, k.lines());
-            Files.move(beside, file, StandardCopyOption.REPLACE_EXISTING);
+            // First, so that a drawing is never written over before it is kept elsewhere.
+            if (k.previous() != null) {
+                write(Recalls.previous(settings), k.previous());
+            }
+            write(file, k.lines());
             return new Kept("");
         } catch (IOException e) {
             LOG.warn("could not write {}: {}", file, e.toString());
             return new Kept("Could not save: " + e.getMessage());
         }
+    }
+
+    private static void write(Path file, String text) throws IOException {
+        Path beside = file.resolveSibling(file.getFileName() + ".new");
+        Files.writeString(beside, text);
+        Files.move(beside, file, StandardCopyOption.REPLACE_EXISTING);
     }
 }
