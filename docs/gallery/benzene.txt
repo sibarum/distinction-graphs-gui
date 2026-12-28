@@ -1,0 +1,5 @@
+# Benzene
+p(x, y, z): z exp(-3.07 √(x² + y² + z²))
+h(x, y, z): p(x, y - 0.695, z) + p(x, y + 0.695, z)
+f(x, y, z): p(x, y - 1.39, z) + p(x, y + 1.39, z) + h(x - 1.2, y, z) + h(x + 1.2, y, z)
+a: abs(f(x, y, z)) ≥ 1/20

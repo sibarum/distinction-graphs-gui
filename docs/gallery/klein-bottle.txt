@@ -1,0 +1,5 @@
+# A Klein bottle
+s(x, y, z): x² + y² + z²
+f(u, v, w, t): (u² - v²) w - 2 u v t
+g(x, y, z, k): f(2 - k + 2y, 2x + 2z, 2 - k - 2y, 2x - 2z) / k³
+a: abs(g(x, y, z, 1 + s(x, y, z))) ≤ 1/50

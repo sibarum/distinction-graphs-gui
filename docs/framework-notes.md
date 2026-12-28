@@ -157,3 +157,68 @@ Write beside, then swap, so that a crash leaves the old file or the new one. `Wr
 `TextFile` does it for the editor, and `Settings` does it inside the runtime where nobody can call it.
 
 Upstream: one helper beside `AppHome`, used by all three.
+
+## FN-13 · `scrolling.md` says nothing keeps a window above its minimum, and something does 🔬
+
+Its §2 says "Nothing stops it": `Gui.minSize` is a floor for the layout only, so a window can be dragged below it.
+`Gui` now hands that minimum to the window as its own (`metrics.minWidthPx()`, beside the title bar's), so it cannot.
+The page was believed, and a plan was drawn up around it. Written down late, at the end of milestone 3.
+
+What the page should say instead: the minimum is in em, so it grows with zoom. At 64 em and three steps in it was wider
+than a laptop's screen, and the whole window scrolled. Here the minimum is 53 em and zoom stops two steps in.
+
+Upstream: correct the page, and warn when the minimum, at this zoom, is larger than the screen.
+
+## FN-14 · A side panel that folds is written by hand 🔬
+
+`Rail` puts a panel away, but it is for choosing between tools, and `SplitPane` does not fold. So `Side` keeps what is
+in the panel at its width while the panel narrows (or its words wrap again on the way), keeps the button where the
+pointer is, draws the inside at nothing for a moment before hiding it, and `Folds` says which panel gives way when there
+is room for one. Every application with a list and an inspector wants the same. Written down late, as FN-13.
+
+Upstream: the panel as a widget, and the rule for want of room with it.
+
+## FN-15 · Nothing can see what is in a picture 🔬
+
+A computed value is drawn (`Tube`, a `Sketch`), so no text node holds it. `Cuts` cannot say whether it changed in one
+frame, and `ottermate tree` shows the card's name and not what the tube reads. `Canvas.reads()` and `written()` exist
+so that `ViewTest` can ask. FN-6 had the same trouble with wires. Written down late, as FN-13.
+
+Upstream: let a picture say in words what it shows, for the tree and for a test.
+
+---
+
+From here on, found by **algCAD**, which took Distinction Graphs' place on 2026-12-27.
+
+## FN-16 · A technique's pipeline is made on the frame thread 🔬
+
+algCAD makes a shader whenever what is typed is another shape. Its SPIR-V is made in a job, but `TechniqueView` has `realize` called at
+the first draw, and there the graphics driver compiles. Measured on this machine: 197 ms for the first, then 12 to 38 ms for each new
+shape, and 0 to 3 ms for one the driver has seen before. Nothing was done about it: Vulkan stays on the main thread here.
+
+Upstream: let a view's techniques be realised off the frame thread, and show the view when they are ready.
+
+## FN-17 · A one-line field cannot wrap 🔬
+
+`TextField.wordWrap` does nothing unless the field is `multiline`, and then Enter is a newline and the field does not grow to fit. An
+equation is one line that may be long. The left panel was made wide enough for the first drawing, and a longer line scrolls.
+
+Upstream: a one-line field that wraps and grows, with Enter still submitting.
+
+## FN-18 · A run cut by RESTART warns five seconds later 🔬
+
+`TextField.Changed` and `Slider.Changed` are states, so a flow on one must be `RESTART`. After fast typing or a drag the log has a
+warning per change or so: *waited PT5S at ask#1, the tick's default bound, and it ran out*. Nothing is lost. The likely cause is that a
+cut run's ask is left waiting; that was not isolated.
+
+It hides a real trap, though. A `read` step that answers null, because the change was the program's own, has by then cut the run of the
+person's change before it. So `View.typed` says the last change again until the board has heard it.
+
+Upstream: end a cut run's ask quietly, and say in `Flow.read`'s javadoc that a change ignored still cuts.
+
+## FN-19 · `Frame.presentNanos` looks like `System.nanoTime` 🔬
+
+A glide begun at `System.nanoTime()` and measured against `presentNanos` never ended, and the window drew for ever. The right one is
+`monoNanos`. The javadoc says so, but nothing fails: the headless tests passed, and only `ottermate`'s `settle` showed it.
+
+Upstream: give the `@View` the frame's own time where it begins a motion, or a type for each clock.

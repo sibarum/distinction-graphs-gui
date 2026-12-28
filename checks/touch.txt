@@ -1,0 +1,28 @@
+# What the hand does: turn the picture, drag a number, break a line and mend it. Run as draw.txt says.
+await status.drawn Drawn: s
+click line.5
+settle
+drag number.5.0 by -3,0
+settle
+shot target/shots/5-dragged.png
+drag picture by 12,6
+scroll picture 0 -2
+settle
+shot target/shots/6-turned.png
+click line.7
+key END
+type \cup q
+await note.7 no shape is called q
+await status.drawn what could last be read
+settle
+shot target/shots/7-broken.png
+key CTRL+Z
+click do.fit
+await status.drawn Drawn: s
+settle
+frames worst 5
+# one letter, slowly: nothing is cut short
+click line.1
+key END
+type s
+settle

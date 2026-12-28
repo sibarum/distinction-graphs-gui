@@ -1,0 +1,6 @@
+# The fifth roots of one, joined
+c(u, v): u^5 - 10 u³ v² + 5 u v^4
+d(u, v): 5 u^4 v - 10 u² v³ + v^5
+f(u, v): (c(u, v) - 1)² + d(u, v)²
+g(x, y, z, k): f(√8 x/k, √8 y/k) + f(√8 z/k, √2 (k - 2)/k)
+a: g(x, y, z, 1 + x² + y² + z²) ≤ 22/5

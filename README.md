@@ -1,15 +1,96 @@
-# Distinction Graphs
+# algCAD
 
-Explore distinction graphs: what connects to what, and which values are given and which are computed.
+Write equations, get shapes. Each line on the left is an equation, and what they describe is drawn in the middle as you type.
+The buttons on the right write lines too, so everything on screen can be read, changed and undone as text.
 
-A distinction is a pair of sides that closes two ways, by + and by ×. It has no inputs and no outputs: give any places
-that settle it and it says the rest. Graphs of them, with places shared, are the subject of `cott-lean`'s
-`Distinctions`, and this application draws them. A bright, filled card is a value you gave, and it is what stands out; one written in dim green on dark glass is
-computed, amber is computed but depends on which side of an opened pair is which, and dark glass with nothing on it is open; an arrow is the way each value went. Pick anything to see
-only what it rests on, and how it was reached. Every value is exact.
+![algCAD with the hollow ball: its lines on the left, one of them with a slider for each number, and the shape in the middle](docs/gallery/hollow-ball.png)
 
-[docs/plan.md](docs/plan.md) is where it is going, [docs/TODO.md](docs/TODO.md) what is next, and
-[docs/edge-cases.md](docs/edge-cases.md) the graphs meant to break it.
+```
+g(x, y, z): sin x cos y + sin y cos z + sin z cos x
+k = 26/5
+a: x² + y² + z² ≤ 1 ∩ -7/25 ≤ g(k x, k y, k z) ≤ 7/25
+r + 3/5 = 1
+b: x² + y² ≤ r²
+s = a ∖ b
+volume(s)
+```
+
+This is a prototype of the first artboard of its wireframes; [docs/workspace.md](docs/workspace.md) says what was decided, and
+[docs/TODO.md](docs/TODO.md) what is not done. It took the place of *Distinction Graphs*, which is under the tag
+`distinction-graphs-final`.
+
+## Gallery
+
+Each picture is the application's own window, and all that is drawn is the lines on its left. They are in
+[docs/gallery](docs/gallery), one text file for each drawing. To open one, put it in a home of its own as `drawing.txt`, so that your
+own drawing is left alone:
+
+```
+mkdir -p algcad-gui/target/look && cp docs/gallery/trefoil.txt algcad-gui/target/look/drawing.txt
+mvn compile exec:exec -Dapp.jvmArgs=-Dalgcad.home=target/look
+```
+
+### Electron clouds
+
+A wave function is one line, and the cloud is where it is strong enough: `abs(f(x, y, z)) ≥ 20`. Drag that number and the cloud
+swells or shrinks. Walls are see-through here, so what is usually hidden inside can be seen.
+
+**Hydrogen 4d (z²)** · [lines](docs/gallery/orbital-4d.txt). Two lobes and a ring, as in every chemistry book, and inside them a
+smaller copy of the same thing. The wave changes sign 12 Bohr radii out, and the copy is what lies within. The walls hold about
+half of the electron.
+
+![Two glowing lobes, one above and one below a ring, with a smaller set of lobes and ring inside](docs/gallery/orbital-4d.png)
+
+**Hydrogen 4f (xyz)** · [lines](docs/gallery/orbital-4f.txt). Eight lobes toward the corners of a cube, from `x y z` and a fading
+`exp`. The wave is zero on all three planes between them. This too is about half of the electron.
+
+![Eight egg-shaped lobes at the corners of a cube](docs/gallery/orbital-4f.png)
+
+**Benzene** · [lines](docs/gallery/benzene.txt). Six carbon atoms in a ring, 1.39 Å apart, each with one p orbital, added up. They run
+together into two rings, above and below the atoms: the lowest of the molecule's π orbitals, in the simplest model of it.
+
+![Two six-lobed rings, one floating above the other](docs/gallery/benzene.png)
+
+### Tessarines
+
+A tessarine is `a + b i + c j + d k` with `i² = -1`, `j² = 1` and `k = i j`, and the order of multiplying does not matter. Each is
+really two complex numbers side by side, `p = (a + c) + (b + d) i` and `m = (a - c) + (b - d) i`, and multiplying multiplies each on
+its own. Four numbers are one too many to draw. So, but for the Mandelbrot set, these take the tessarines of length one, which are a
+sphere in four dimensions, and flatten it into space as a map flattens the globe (stereographic projection).
+
+**Where tessarines cannot divide** · [lines](docs/gallery/hopf-link.txt). Some tessarines that are not zero still cannot be divided by:
+those with `p = 0` or `m = 0`. Among those of length one, each kind is a circle, and **the two circles are linked**. The tubes
+are the tessarines that come close to it. Drag `1/8` up toward `1` and they swell until they meet, on a torus. If one shape should
+stand for the tessarines, we suggest this one: the link is a famous one (Hopf's), but we have not found it drawn as this.
+
+![Two linked glowing tubes](docs/gallery/hopf-link.png)
+
+**The powers of one tessarine** · [lines](docs/gallery/trefoil.txt). Take the tessarine with `p = e³ⁱ` and `m = e²ⁱ`, and raise it to every
+power, fractions too. The path goes round one way three times while it goes round the other way twice, and closes as a trefoil knot.
+Its equation is only `p² = m³`.
+
+![A trefoil knot seen from above](docs/gallery/trefoil.png)
+
+**The 25 fifth roots of one** · [lines](docs/gallery/roots-of-one.txt), [joined](docs/gallery/roots-joined.txt). One has five fifth roots
+among the complex numbers. Among the tessarines it has 25, five choices for `p` times five for `m`, and they lie in a grid on a torus.
+Those far from the middle look larger only because of the flattening. Make the `2` a little more than `4` and the beads join into a net with
+25 holes.
+
+| `≤ 2` | `≤ 22/5` |
+| --- | --- |
+| ![Separate beads arranged round a torus](docs/gallery/roots-of-one.png) | ![The beads grown together into a net with holes](docs/gallery/roots-joined.png) |
+
+**The tessarine Mandelbrot set** · [lines](docs/gallery/mandelbrot.txt). `z² + c`, repeated, with tessarines for `z` and `c`, five
+steps in, where `c = x + y i + z j`. It is two Mandelbrot sets, each stretched into a long bar, where the bars cross. The
+picture looks along one bar, so its outline is the usual set standing on end. Those who study it call this slice the
+*Arrowheadbrot* ([Vallières and Rochon](https://arxiv.org/abs/2107.04016)).
+
+![An arrowhead shape whose outline is the early Mandelbrot set](docs/gallery/mandelbrot.png)
+
+**A Klein bottle** · [lines](docs/gallery/klein-bottle.txt). Where `p² m` has no real part. This surface has one side only, and passes
+through itself. It is one of a family of soap-film surfaces that Blaine Lawson found in the four-dimensional sphere in 1970.
+
+![A see-through surface of two bulbs that passes through itself](docs/gallery/klein-bottle.png)
 
 ## Run it
 
@@ -20,13 +101,13 @@ mvn compile exec:exec
 ```
 
 `exec:exec` rather than `exec:java`, so native access can be enabled for Panama FFM. The window comes up where you
-last left it, at 1360x860 the first time.
+last left it, at 1440x900 the first time.
 
 ```
 mvn compile exec:exec -Dapp.args=120                      # 120 frames and quit
 mvn compile exec:exec -Dautomation=0                      # a driving socket on a free port (see Taking a screenshot)
-mvn test                                                  # the values, the solver, the explorer, the real tree headless
-# the main paths, in the real window: checks/explore.txt and checks/build.txt each say how to run them
+mvn test                                                  # the language, the volumes, the real tree headless
+# the main paths, in the real window: checks/draw.txt and checks/touch.txt say how to run them
 ```
 
 ## A native executable
@@ -35,8 +116,8 @@ Two builds, made with GraalVM native-image (a GraalVM JDK as `JAVA_HOME`, and Vi
 development with C++" workload):
 
 ```
-native-build.cmd -Pnative-release package -DskipTests   # distinction-graphs-gui/target/distinction-graphs.exe        what ships: no console
-native-build.cmd -Pnative package -DskipTests           # distinction-graphs-gui/target/distinction-graphs-debug.exe  a console: prints the automation port line
+native-build.cmd -Pnative-release package -DskipTests   # algcad-gui/target/algcad.exe        what ships: no console
+native-build.cmd -Pnative package -DskipTests           # algcad-gui/target/algcad-debug.exe  a console: prints the automation port line
 ```
 
 Both carry the automation sockets, off until asked for ([Automation](#automation)), so ottermate can drive either.
@@ -44,7 +125,7 @@ Both carry the automation sockets, off until asked for ([Automation](#automation
 On Linux there is one build, with no console subsystem or icon step to choose, and plain `mvn`:
 
 ```
-mvn -Pnative-linux package -DskipTests                  # distinction-graphs-gui/target-linux/distinction-graphs
+mvn -Pnative-linux package -DskipTests                  # algcad-gui/target-linux/algcad
 ```
 
 `native-build.cmd` is `mvn` inside a Visual Studio developer environment: native-image needs the MSVC `link.exe` and
@@ -62,20 +143,20 @@ What is still this program's to register is what only it reads: a resource it op
 a class it reaches by reflection, which it should not. If a native run fails on something the JVM run did not (a
 `Missing...RegistrationError`), run it on a JVM under `-agentlib:native-image-agent=config-output-dir=...`, do the
 thing that failed, and put only the entries that name this program in
-`distinction-graphs-gui/src/main/resources/META-INF/native-image/sibarum.cott/distinction-graphs/reachability-metadata.json`. An
+`algcad-gui/src/main/resources/META-INF/native-image/sibarum.algcad/algcad/reachability-metadata.json`. An
 entry naming a library belongs in that library's jar; write it up in `docs/framework-notes.md` instead.
 
 ## The icon
 
-`distinction-graphs-gui/src/main/rc/distinction-graphs.ico` is the application's mark, and it is one file read three ways: the window and its
-taskbar button wear it (`@VexelApp(icon = DistinctionGraphs.ICON)`; the pom puts it on the class path), and so does the
-title bar the framework draws; the `.exe` links it (`src/main/rc/distinction-graphs.rc`), and so Explorer, a shortcut and a
-pinned button show it too. It starts as the framework's "new app" mark, whose source is `distinction-graphs.svg` beside it.
+`algcad-gui/src/main/rc/algcad.ico` is the application's mark, and it is one file read three ways: the window and its
+taskbar button wear it (`@VexelApp(icon = AlgCad.ICON)`; the pom puts it on the class path), and so does the
+title bar the framework draws; the `.exe` links it (`src/main/rc/algcad.rc`), and so Explorer, a shortcut and a
+pinned button show it too. It starts as the framework's "new app" mark, whose source is `algcad.svg` beside it.
 
 A second window — a viewer, a settings window — wears the window mark, on the taskbar and in its title bar, with
 nothing to write: declare it in a recipe with `windows.named(...)`, and the framework builds its tree and claims it
 wearing `shell.windowMark()`. That mark is this same one unless
-a `distinction-graphs-window.ico` sits beside it, which is then found by name and registered for the native image with
+a `algcad-window.ico` sits beside it, which is then found by name and registered for the native image with
 the mark. The VexelRay suite's applications ship one: a band of the application's colour over its glyph, so a
 second window reads as its own and is still told apart from the main one.
 
@@ -89,142 +170,105 @@ groups the button with other Java programs, and pinning it pins Java. The native
 
 ## Using it
 
-- **Open an example** on the left. Each shows one thing about distinctions.
-- **Pick** a place or a distinction: click it, or Tab to it and press Enter. The rest fades to what it rests on, and the
-  right says how it was reached.
-- **Give** the picked place a value: type it and press Enter. `3`, `-2/3`, `0.5`, `i`, `3√5/2` and `sqrt(2)` all read.
-  Enter with nothing typed, or **Let go**, leaves the place for the graph to say.
-- **Exchange sides** when both ways round hold (⇄). When only one fits the rest of the graph, there is nothing to choose.
-- **Point at** an amber value, or at the ⇄ it hangs on, and it and everything that goes with it shake loose and snap to the
-  other way, and back. Nothing is changed by looking. It may answer the pointer
-  for the reasons the framework's `Unclip` may: both values are the card's already, so pointing only chooses which is seen,
-  and nothing moves that can be pressed.
-- **Drag** a place to move it, and it stays there: as the graph changes, whatever is in the way moves over, but never what
-  you placed. **Tidy** lays it all out afresh, what you placed included.
+| Line | Says |
+| --- | --- |
+| `a: x² + y² ≤ r²` | a shape: where that is so. `≤` and `≥` can be chained. With no name, `x² + y² ≤ 1` is one too |
+| `s = a ∖ b` | a shape made of others: `∪` join, `∩` overlap, `∖` cut. `∩` goes first |
+| `blend(a, b, 1/4)`, `move(a, 1/2, 0, 0)`, `turn(a, x, 1/8)`, `scale(a, 3/4)` | a soft join; and a shape moved, turned (in whole turns), sized |
+| `g(x, y): sin x cos y` | a function. There are `sin cos exp abs sqrt` and `√` |
+| `r + 3/5 = 1` | about numbers. `cott-ledger` reads these, and says beneath what follows: `r = 2/5` |
+| `volume(s)`, `r^2` | a question |
+| `# a note` | nothing. The first one is the drawing's name |
 
-And to build one:
+- **What is drawn** is every shape no other shape uses.
+- **A line that cannot be read** says why beneath it. The others go on, and the last picture stays while a shape is half typed.
+- **Drag a number**: the line you are on has a slider for each number in it.
+- **Turn the picture** by dragging it, and use the wheel to go nearer. **Fit** goes back.
+- **Combine** takes the last two shapes drawn, and **Transform** the one on your line, or else the last. Each writes a line.
+- **Signs**: type `\cap` ∩, `\cup` ∪, `\cut` ∖, `\sqrt` √, `<=` ≤, `>=` ≥, `^2` ², `^3` ³.
 
-- **New graph** starts one of your own, with one place. Until you do something to it, the canvas offers the first
-  moves. **Add a place** puts another in the open graph.
-- **Open by +** or **by ×** makes the picked place a closing: a new pair that closes to it that way, and a new place for
-  the other closing. Once each way: again changes nothing, says what it is open into, and lights that pair.
-- **Close with…**, then pick another place: the two are the sides of a new distinction. The same place again makes the
-  sides equal.
-- **Join with…**, then pick another place: the two are one. **Part** takes a shared place apart again, one for each use.
-- **Remove** takes away the picked place or distinction, or, with nothing picked, the graph, which it asks about first.
-- **Clear loose ends** takes away, in one step, every pair in which nothing has a value or a name you gave it, and every
-  such place on its own. A single letter, as in `a` or `b2`, counts as no name.
-- **Call it** renames the picked place, or, with nothing picked, the graph.
+- **Add a line** puts one under the last, and the **bin** at the end of a line takes that line away.
+- **New** begins another drawing. While that one is empty, **Bring back** returns to the one before, as Undo does.
 
-An example never changes: the first change to what is *in* one makes a copy that is yours. Yours are saved as you go, a
-readable file each in `~/.distinction-graphs/graphs`, and the one open last is there next time. Undo goes back through
-everything done since a graph was opened.
+The drawing is kept as you go, as its own text, in `~/.algcad/drawing.txt`. The one before it is in `previous.txt` beside it, so it can
+be brought back in a later run too. There is only the one: the next **New** writes over it, unless what it puts away is empty.
 
 | Keys | Does |
 | --- | --- |
-| Escape | pick nothing, or stop picking the other of two |
-| Ctrl+E | exchange the sides of the opened pair the pick is about |
-| Ctrl+Z / Ctrl+Y | undo / redo, what is being typed first |
-| Ctrl+N, Ctrl+P | a new graph; a new place |
-| Ctrl+O / Ctrl+Shift+O | open the picked place by + / by × |
-| Ctrl+K, Ctrl+J | close it with another; join it with another |
-| Ctrl+D | remove what is picked |
-| Ctrl+L | clear loose ends |
-| Ctrl+= / Ctrl+- / Ctrl+0 | zoom: two steps in, one out, and back |
-| Ctrl+1, Ctrl+2 | fold or open the left panel; the right |
+| Enter | a new line |
+| Up / Down | the line above or below |
+| Ctrl+D | remove the line |
+| Ctrl+Z / Ctrl+Y | undo / redo: typing on one line, or one drag, is one step |
+| Ctrl+F | fit |
+| Ctrl+= / Ctrl+- / Ctrl+0 | zoom the window |
 
-Those are the defaults. **Key bindings** in the application's menu lists every command and lets you give each one other
-keys. A new command goes in `View`'s constructor, under an id that stays the same once it has shipped.
-
-What it does not do: a value that needs two different roots at once (`√2 + √3`) is left open and said to be beyond this
-reading, never rounded. And a loop is followed with one unknown, so what needs two at once (`x + y = x × y`)
-is left open too.
+Limits: a shape is looked for within 6 of the middle. A power is a whole number up to 12. The volume is measured, to two digits.
 
 ## How it is put together
 
-Two modules, and parts that never hold each other: **components** (logic, on the framework's logic lane), **views**
-(presentation, on the GUI thread in each frame), **jobs** (slow work on the offload lane), and **recipes** (a part built
-once). They talk by messages, and what the person does is a **flow**. Read these in this order.
+Two modules, and parts that never hold each other: a **component** (logic, on the framework's logic lane), a **view** (on the GUI
+thread in each frame), **jobs** (slow work on the offload lane), and **recipes** (a part built once). They talk by messages, and what
+the person does is a **flow**. Read these in this order.
 
-**`distinction-graphs-core`, the controller.** It builds against no widget, so its tests need no window.
+**`algcad-core`, the controller.** It builds against no widget, so its tests need no window.
 
 | File | What belongs in it |
 | --- | --- |
-| `graph/Value.java` | an exact value, `(a + b√d)/c`. |
-| `graph/Graph.java`, `Place.java`, `Distinction.java`, `Op.java` | the graph: places, and the distinctions that name them. Two distinctions are connected exactly when they name one place. |
-| `graph/Build.java`, `graph/Spots.java`, `graph/Clear.java` | **changing a graph**: open, close, join, part, remove, each a function from one graph to the next; and where what is new goes, and what makes way for it. |
-| `graph/Solver.java` | **what a graph says**: closing, completing and opening until nothing more follows, trying both ways round for each opened pair. A pure function, giving a `Solution`: each value with its reason (`Finding`), the choices, the clashes. |
-| `graph/Loops.java`, `graph/Ratio.java` | **what no single move reaches**: one open place is carried round as an unknown, and where it comes home says what it is, or that nothing fits. |
-| `graph/Reveal.java` | **what a paradox is missing**: where two values meet at one place, the distinction between them, drawn and completed, until every closing holds. Not shown in the window yet. |
-| `graph/Controls.java` | **what a graph leaves to turn**: the places that can be moved, what follows each, and how each one steps. Found by asking the solver. Not shown in the window yet. |
-| `Board.java`, `Explain.java` | what the view shows, and the questions it asks of it: how a place stands, which way a wire goes, what the pick rests on, and the words for it. |
-| `Explorer.java` | **the controller**: what is open, given, exchanged and picked, as declared steps on one immutable state. Every step ends by sending the whole `Board`. |
-| `BoardMessages.java` | the messages: what a flow asks of the explorer, and the layout job's request and reply. |
-| `EditMessages.java`, `Joining.java` | what the person asks of the graph itself, and a thing half done to two places. |
-| `Sheet.java`, `GraphFile.java` | a graph with its name, and the same as text: the file it is kept in. |
-| `KeepMessages.java`, `ReadGraphs.java`, `WriteGraphs.java` | keeping the person's own between runs. Jobs have no order, so one write is out at a time. |
-| `Arrange.java` | the job that lays a graph out. |
-| `Examples.java` | the graphs on the left. |
+| `lang/Reader.java` | **what the lines say**: it sorts them, reads each, and gives a `Reading`: notes, what is drawn, and its program. |
+| `lang/Lexer.java`, `lang/Parser.java` | a line's tokens; and those as a value or a shape. |
+| `lang/Numbers.java` | the only place that talks to `cott-ledger`. |
+| `lang/Nodes.java`, `lang/Program.java` | **a shape as a distance**, worked out in steps. An inequality is divided by its own slope. A number typed is a slot in a table, so turning it leaves the `Shape` equal, and an equal `Shape` needs no new shader. |
+| `lang/Extent.java` | where a shape is and its volume, by asking many points. |
+| `lang/Turnable.java`, `lang/Signs.java` | a number that can be turned; what is typed for a sign. |
+| `Drafter.java` | **the controller**: the lines, which one the person is on, and the past, as declared steps on one immutable state. |
+| `Board.java`, `DraftMessages.java` | what the view shows; what is asked of the drafter and the jobs. |
+| `Making.java` | what each button writes. |
+| `Study.java`, `Recalls.java`, `Keeps.java` | the jobs: reading the lines, and reading and writing the file. |
 | `Core.java` | the list of this module's component and jobs. A new one goes on it, or nothing builds it. |
 
-**`distinction-graphs-gui`, the view and the framework integration.**
+**`algcad-gui`, the view and the framework integration.**
 
 | File | What belongs in it |
 | --- | --- |
-| `ExplorerFlows.java` | **the interactions**, one flow each. Start here. |
-| `Canvas.java` | the graph drawn: cards and joints as nodes, the wires as one picture under them, and the one motion that moves them together. |
-| `Tube.java`, `-core`'s `Strokes.java` | a computed value, written by a beam in strokes; and what the strokes of each character are. Only what a value can be written with has any. |
-| `Side.java`, `-core`'s `Folds.java` | a side panel that folds to a strip, by its button or because the window has no room for both; and which are open when. |
-| `CanvasMessages.java` | what is done to the canvas (tapped, dragged, dropped), addressed as a widget's messages are, so that flows start on them. |
-| `Ui.java`, `View.java` | the window around the canvas, and the `@View` the flows' steps call. |
-| `Recipes.java` | what this module builds. `DistinctionGraphsAppWiring` is generated from it. |
-| `Intent.java` | what a key chord asks. |
-| `Look.java`, `Type.java`, `Motion.java`, `Landmarks.java` | the vocabularies: colour, size, tempo, and the names a script may depend on. |
+| `DrawingFlows.java` | **the interactions**, one flow each. Start here. |
+| `march/Glow.java` | **the shader**: a ray goes all the way through and gathers light near each wall. Only the distance changes. |
+| `march/GlowTechnique.java`, `march/Shades.java` | that shader on the graphics card; and the job that makes it. |
+| `Ui.java`, `View.java` | the window, and the `@View` the flows' steps call. The view alone knows where the eye is. |
+| `Recipes.java` | what this module builds. `AlgCadAppWiring` is generated from it. |
+| `Intent.java`, `LineMessages.java` | what a chord asks; what is done to the list of lines. |
+| `Look.java`, `Landmarks.java` | colours; the names a script may depend on. |
 
 ### Asking, and showing
 
-Every interaction is a flow, and they come in two halves. **Asking** starts on what the person did and ends in one of
-the explorer's steps:
+**Asking** starts on what the person did and ends in one of the drafter's steps:
 
 ```java
-return Flow.on(TextField.Submitted.class, VALUE)                                  // Enter in the value field
-        .then(TextField.Submitted.class, Flow.decide(ExplorerFlows::give))        // what that asks
-        .then(Give.class, Flow.step(State.class, Explorer::give))                 // the explorer decides
+return Flow.on(TextField.Submitted.class, LINES)                                  // Enter in a line
+        .then(TextField.Submitted.class, Flow.decide(DrawingFlows::after))        // what that asks
+        .then(After.class, Flow.step(State.class, Drafter::after))                // the drafter decides
         .retrigger(Retrigger.MANY);                                               // no press is lost to the next
 ```
 
-**Showing** is one flow, whatever was asked: it starts on the `Board` the step sent, and plays the view to it.
+**Showing** is one flow, whatever was asked: it starts on the `Board` every step sends. A second one starts on each reading, and
+has a shader made when what is drawn has another `Shape`. The last picture stays until it is ready.
 
-```java
-return Flow.on(Board.class)
-        .then(Board.class, Flow.play(View.class, ExplorerFlows::show))
-        .retrigger(Retrigger.RESTART);                                            // a newer board cuts the glide
-```
-
-So the view has no `@Subscribe` and hears no widget, a new command never thinks about animation, and pressing faster
-than things glide ends at the last thing pressed. Dragging is a flow on the view alone (`during` the moves, `until` the
-drop), so a card is under the pointer in the frame it moved; the explorer hears once, at the drop.
+A field's or a slider's change is a *state*: only its latest is sure to be heard, and a newer one cuts the run before it. So the view
+counts what was typed, the board says which it has heard, and the view never writes a field it is behind on.
 
 ### Undo
 
-The explorer keeps every past, as whole graphs, and nothing else could undo rightly. But Ctrl+Z is the window's, and a
-field that has the keyboard hears it before any chord of the application's. So each change also has an entry in the
-window's own history (`View.remember`), which holds nothing and, undone, asks the explorer. Typing and graph changes are
-then one past, in the order they were made.
+The drafter keeps the past, as whole lists of lines. Ctrl+Z is the window's, so each change also has an entry in the window's history
+(`View.remember`), which holds nothing and, undone, asks the drafter.
 
 ### Threading, in one paragraph
 
-The GUI loop runs on the main thread, which owns Vulkan, the window and present. The explorer runs on the framework's
-logic lane and the view on the GUI thread, in each frame; each handles one message at a time and owns its state
-outright, so there is no lock anywhere here. The explorer's state is changed only by its declared steps, which the
-processor reads: one that waits or reaches outside itself does not compile. The layout is a job on the offload lane.
-Jobs are in no order, so a layout names the example it was for, and one that comes back late is dropped.
+The GUI loop runs on the main thread, which owns Vulkan, the window and present. The drafter runs on the logic lane and the view on
+the GUI thread; each handles one message at a time and owns its state outright, so there is no lock here. Reading, the shader's
+code and the disk are jobs on the offload lane. Jobs are in no order, so one reading and one write are out at a time.
 
 ### Motion
 
-The framework fades every colour and word that changes. Positions are the canvas's: a card that slid by itself would
-leave its wires behind, since they are a picture. So everything drawn has numbers it is at and numbers it is going to,
-and one played motion takes them all across together, from wherever the last one had got to.
+The framework fades every colour and word that changes. The picture's eye glides in the view's `@Draw`, which only sets numbers.
 
 ## The stack
 
@@ -238,6 +282,7 @@ plugin) name a version of their own, because a BOM cannot manage a plugin.
 
 | what | why it is here |
 | --- | --- |
+| `cott-ledger` | reads the lines about numbers |
 | `vexelray-framework-api`, `vexelray-gui-core` | all `-core` builds against: the annotations (the window's, and the runtime's generic ones, `dev.vexelray.runtime.api`, which `-api` brings), and the values (a span, a colour, the settings store) and the bus that are safe from any thread |
 | `vexelray-framework-shell`, `-automation`, `-processor` | the application edge, the driving socket, and the processor that checks both modules and writes the wiring (`vexelray-runtime`'s, with the framework's GUI profile) |
 | `vexelray-gui-widget` | the widgets: `Button`, `TextField`, `StatusBar`, `Cues` |
@@ -249,7 +294,7 @@ plugin) name a version of their own, because a BOM cannot manage a plugin.
 
 ## Automation
 
-Distinction Graphs can be driven and read from outside, by a script, a macro or an agent, through the framework's two loopback
+algCAD can be driven and read from outside, by a script, a macro or an agent, through the framework's two loopback
 sockets: **remote control** (the keys, clicks and reads a person has) and **diagnostics** (the flight recorder, the
 log, the Inspector). Both are in every build, the release one too, and both start off.
 
@@ -290,12 +335,12 @@ Say what the picture is *of* with options, and `ottermate` sets it first and sto
 
 ```
 ottermate --zoom 1.5 --dpi 2 --size 1600x900 shot big.png --launch ...   # pixels
-ottermate --size 53emx30em shot smallest.png --launch ...                # the minimum, in em
+ottermate --size 74emx34em shot smallest.png --launch ...                # the minimum, in em
 ```
 
-The landmarks in `Landmarks.java` are the names a script uses: `click place.golden-0` picks a place, and
-`await picked.steps <text>` waits for how it was reached. Work that shows nothing is waited on as the
-message that says it is done: `hear Dropped` before a drag, then `await heard Dropped golden-2` (any topic line of
+The landmarks in `Landmarks.java` are the names a script uses: `click line.5` goes to the fifth line, and
+`await note.5 <text>` waits for what is said beneath it. Work that shows nothing is waited on as the
+message that says it is done: `hear Studied` before typing, then `await heard Studied` (any topic line of
 `ottermate bus graph`). `ottermate help` lists every verb.
 
 ## Logging
@@ -305,18 +350,18 @@ The framework configures logging for you, before anything else runs, and the def
 | Run | Console | File |
 | --- | --- | --- |
 | a test | warnings | none |
-| from your checkout (`mvn exec:exec`) | info | `distinction-graphs-gui/target/logs/distinction-graphs.log`, debug |
-| driven by `ottermate` or `-Dautomation` | debug | `…/distinction-graphs.log`, **trace**, with a probe trace beside it |
-| a native image | warnings | `~/.distinction-graphs/logs/distinction-graphs.log`, info |
+| from your checkout (`mvn exec:exec`) | info | `algcad-gui/target/logs/algcad.log`, debug |
+| driven by `ottermate` or `-Dautomation` | debug | `…/algcad.log`, **trace**, with a probe trace beside it |
+| a native image | warnings | `~/.algcad/logs/algcad.log`, info |
 
 Write to it with a logger, not `System.out`:
 
 ```java
-private static final Log LOG = Log.of("distinction-graphs.canvas");   // sibarum.probe.Log
-LOG.warn("could not draw {}", place, exception);               // the exception goes last; its stack reaches the file
+private static final Log LOG = Log.of("algcad.march");   // sibarum.probe.Log
+LOG.warn("could not draw {}", shape, exception);               // the exception goes last; its stack reaches the file
 ```
 
-`--log=debug` (or `off`) changes the level for one launch, and `-Dlog.level.distinction-graphs.canvas=trace` raises one
+`--log=debug` (or `off`) changes the level for one launch, and `-Dlog.level.algcad.march=trace` raises one
 logger. Levels, settings and the rules for what belongs at which level are in `atchung/docs/logging.md`.
 
 ## The three documents

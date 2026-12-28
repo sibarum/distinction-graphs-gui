@@ -1,0 +1,22 @@
+# The main paths, in the real window. From the project's folder, in a home of its own:
+# (make algcad-gui/target/shots first)
+#   ottermate --script checks/draw.txt --launch mvn.cmd compile exec:exec -Dautomation=0 -Dapp.jvmArgs=-Dalgcad.home=target/check-home
+await status.drawn Drawn: s
+settle
+shot target/shots/1-open.png
+click do.fit
+click line.5
+settle
+shot target/shots/2-numbers.png
+click make.ring
+await status.drawn Drawn: c, s
+settle
+click make.blend
+await status.drawn Drawn: d
+settle
+shot target/shots/3-blend.png
+key CTRL+Z
+key CTRL+Z
+await status.drawn Drawn: s
+settle
+shot target/shots/4-undone.png

@@ -4,31 +4,31 @@
          xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
     <modelVersion>4.0.0</modelVersion>
 
-    <groupId>sibarum.cott</groupId>
-    <artifactId>distinction-graphs</artifactId>
+    <groupId>sibarum.algcad</groupId>
+    <artifactId>algcad-parent</artifactId>
     <version>0-SNAPSHOT</version>
     <packaging>pom</packaging>
 
-    <name>distinction-graphs</name>
+    <name>algcad</name>
     <description>
-        Explore distinction graphs: what connects to what, and which values are given and which are computed.
+        Write equations, get shapes: a CAD whose drawings are lines of algebra.
     </description>
 
     <!--
       Two modules, split where the dependency edge falls:
 
-        distinction-graphs-core   the controller: the explorer, which decides, and the graph it asks. Builds
+        algcad-core   the controller: the explorer, which decides, and the graph it asks. Builds
                              against the framework's annotations, the bus and vexelray-gui-core's values, and no
                              widget, so its tests need no window.
-        distinction-graphs-gui    the view: the window, the widgets and the framework integration. The application's
+        algcad-gui    the view: the window, the widgets and the framework integration. The application's
                              entry point, its wiring, its icon and its native build are all here.
 
-      They talk by messages and nothing else (distinction-graphs-core's Messages). Run everything from this folder:
+      They talk by messages and nothing else (algcad-core's Messages). Run everything from this folder:
       mvn compile exec:exec runs the application, mvn test runs both modules' tests.
     -->
     <modules>
-        <module>distinction-graphs-core</module>
-        <module>distinction-graphs-gui</module>
+        <module>algcad-core</module>
+        <module>algcad-gui</module>
     </modules>
 
     <properties>
@@ -45,7 +45,7 @@
         <vexelray-build.version>0.2.1-SNAPSHOT</vexelray-build.version>
         <junit.version>5.11.4</junit.version>
 
-        <app.mainClass>sibarum.distinctions.DistinctionGraphs</app.mainClass>
+        <app.mainClass>sibarum.algcad.AlgCad</app.mainClass>
 
         <!--
           Program args for exec:exec, split on whitespace by the commandlineArgs form below. Empty is the
@@ -92,9 +92,15 @@
                 <scope>import</scope>
             </dependency>
             <dependency>
-                <groupId>sibarum.cott</groupId>
-                <artifactId>distinction-graphs-core</artifactId>
+                <groupId>sibarum.algcad</groupId>
+                <artifactId>algcad-core</artifactId>
                 <version>${project.version}</version>
+            </dependency>
+            <!-- What the lines about numbers are read by. -->
+            <dependency>
+                <groupId>sibarum.cott</groupId>
+                <artifactId>cott-ledger</artifactId>
+                <version>0.2-SNAPSHOT</version>
             </dependency>
             <dependency>
                 <groupId>org.junit.jupiter</groupId>

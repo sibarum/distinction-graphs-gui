@@ -1,0 +1,5 @@
+# Where tessarines cannot divide
+s(x, y, z): x² + y² + z²
+p(x, y, z): (1 - s(x, y, z) + 2y)² + (2x + 2z)²
+m(x, y, z): (1 - s(x, y, z) - 2y)² + (2x - 2z)²
+a: p(x, y, z) m(x, y, z) / (1 + s(x, y, z))^4 ≤ 1/8
