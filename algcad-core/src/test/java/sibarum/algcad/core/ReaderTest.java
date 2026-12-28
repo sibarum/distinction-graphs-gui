@@ -9,9 +9,13 @@ import sibarum.algcad.core.lang.Reading;
 import sibarum.algcad.core.lang.Signs;
 import sibarum.algcad.core.lang.Turnable;
 
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Random;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -48,12 +52,13 @@ class ReaderTest {
             lines.add(new Line(lines.size() + 1, text));
         }
         DraftMessages.Studied s = new Study().run(new DraftMessages.Read(1, lines));
+        DraftMessages.Measured m = new Measures().run(new DraftMessages.Measure(1, s.reading().program(), s.reading().volumes()));
         assertEquals(List.of("s"), s.reading().drawn());
         assertTrue(s.reading().notes().values().stream().noneMatch(Reading.Note::alert), s.reading().notes().toString());
         assertEquals("r = 2/5 ≈ 0.4", s.reading().notes().get(5).text());
         // 20 million random points said 0.6018, give or take 0.0005.
-        assertEquals(.6018, Double.parseDouble(s.reading().notes().get(8).text().substring(2)), .003);
-        assertEquals(1, s.extent().radius(), .55);
+        assertEquals(.6018, Double.parseDouble(m.volumes().get(8).text().substring(2)), .003);
+        assertEquals(1, m.extent().radius(), .55);
     }
 
     /** The distance is the hand's at the wall, below zero inside, and never says a wall is further than it is. */
@@ -132,6 +137,92 @@ class ReaderTest {
         assertEquals(List.of("s"), r.drawn());
         assertEquals(0, at(r, 1, 1, 0), 1e-9);
         assertTrue(read("g(u): u b", "b: x ≤ 1").notes().get(1).alert(), "a shape is still not a number");
+    }
+
+    /** Twice the size is eight times as much, however its parts are joined. */
+    @Test
+    void aScaledBlendIsTheSameShape() {
+        String[] parts = {"a: (x + 1/2)² + y² + z² ≤ 1/4", "b: (x - 1/2)² + y² + z² ≤ 1/4", "c = blend(a, b, 1/2)"};
+        double one = volume(parts);
+        assertEquals(one * 8, volume(parts[0], parts[1], parts[2], "d = scale(c, 2)"), one * .08);
+        assertEquals(one / 8, volume(parts[0], parts[1], parts[2], "d = scale(c, 1/2)"), one / 800);
+        assertEquals(one, volume(parts[0], parts[1], parts[2], "d = scale(c, 2)", "e = scale(d, 1/2)"), one * .01);
+    }
+
+    /** Far from a sharp wall the slope is almost nothing, and the distance says the wall is much further than it is. */
+    @Test
+    void aSmallSharpShapeIsFound() {
+        double r = Math.sqrt(Math.log(2) / 100);
+        double ball = 4 * Math.PI / 3 * r * r * r;
+        assertEquals(ball, volume("a: exp(-100 (x² + y² + z²)) ≥ 1/2"), ball * .01);
+        assertEquals(ball, volume("a: exp(-100 ((x - 4)² + (y + 3)² + z²)) ≥ 1/2"), ball * .01);
+        assertEquals(0, volume("a: exp(-100 (x² + y² + z²)) ≥ 2"));
+    }
+
+    private static List<Program> gallery() throws IOException {
+        List<Program> all = new ArrayList<>();
+        try (var files = Files.list(Path.of("../docs/gallery"))) {
+            for (Path p : files.filter(f -> f.toString().endsWith(".txt")).sorted().toList()) {
+                all.add(read(Files.readAllLines(p).toArray(String[]::new)).program().orElseThrow());
+            }
+        }
+        assertFalse(all.isEmpty());
+        return all;
+    }
+
+    /** What is said of a box holds at every point in it, or a shape would be missed. */
+    @Test
+    void aBoxSaysNoMoreThanAnyPointInIt() throws IOException {
+        Random random = new Random(1);
+        List<Program> all = new ArrayList<>(gallery());
+        all.add(read("a: y ≤ √x ∩ 1/x ≤ 2", "b: abs(x) ≤ 1 ∩ cos(9 y) ≤ z", "c = blend(a, b, 1/2)", "d = turn(scale(c, 2), y, 1/8)")
+                .program().orElseThrow());
+        for (Program p : all) {
+            Program.Range range = p.range();
+            double[] room = p.room();
+            for (int box = 0; box < 2000; box++) {
+                double[] from = new double[3];
+                double[] to = new double[3];
+                double size = Math.pow(2, 2 - random.nextInt(8));
+                for (int a = 0; a < 3; a++) {
+                    from[a] = random.nextDouble(-6, 6);
+                    to[a] = from[a] + size;
+                }
+                double least = p.over(from, to, range);
+                for (int point = 0; point < 10; point++) {
+                    double d = p.at(random.nextDouble(from[0], to[0]), random.nextDouble(from[1], to[1]),
+                            random.nextDouble(from[2], to[2]), room);
+                    assertFalse(d < least - 1e-9 * Math.max(1, Math.abs(d)), d + " is under " + least);
+                }
+            }
+        }
+    }
+
+    /** A box says a little less than it might, which must not make a shape that ends look as if it does not. */
+    @Test
+    void onlyWhatDoesNotEndSaysSo() throws IOException {
+        for (Program p : gallery()) {
+            assertFalse(Extent.of(p).endless());
+        }
+        assertTrue(Extent.of(read("a: z ≤ 0").program().orElseThrow()).endless());
+        assertTrue(Extent.of(read("a: x² + y² ≤ 1/9").program().orElseThrow()).endless());
+    }
+
+    /** Where a root has no value nothing is so, and the distance is still a number there. */
+    @Test
+    void aRootOfLessThanNothingIsOutside() {
+        Reading r = read("a: y ≤ √x");
+        for (double x = -3; x < 0; x += .25) {
+            for (double y = -3; y < 3; y += .5) {
+                assertTrue(at(r, x, y, 0) > 0, x + ", " + y);
+            }
+        }
+        assertTrue(at(r, 1, .5, 0) < 0);
+        assertTrue(at(r, 1, 1.5, 0) > 0);
+        assertEquals(0, at(r, 1, 1, 0), 1e-9);
+        assertTrue(at(read("b: x² + y² + z² ≤ 4", "a: y ≤ √x", "c = b ∖ a"), -1, 0, 0) < 0, "cutting it cuts nothing there");
+        assertEquals(read("a: √(x² + y² + z²) ≤ 1").program().orElseThrow().shape().nodes().stream()
+                .filter(n -> n.op() == Program.Op.MAX).count(), 2, "a root that always has a value is not guarded");
     }
 
     /** Turning a number is a table write: the shader is the same one. */

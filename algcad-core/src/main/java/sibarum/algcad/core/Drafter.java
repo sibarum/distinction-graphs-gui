@@ -12,6 +12,8 @@ import sibarum.algcad.core.DraftMessages.Keep;
 import sibarum.algcad.core.DraftMessages.Kept;
 import sibarum.algcad.core.DraftMessages.LetGo;
 import sibarum.algcad.core.DraftMessages.Make;
+import sibarum.algcad.core.DraftMessages.Measure;
+import sibarum.algcad.core.DraftMessages.Measured;
 import sibarum.algcad.core.DraftMessages.New;
 import sibarum.algcad.core.DraftMessages.Read;
 import sibarum.algcad.core.DraftMessages.Recalled;
@@ -23,6 +25,7 @@ import sibarum.algcad.core.DraftMessages.Typed;
 import sibarum.algcad.core.DraftMessages.Undo;
 import sibarum.algcad.core.lang.Extent;
 import sibarum.algcad.core.lang.Line;
+import sibarum.algcad.core.lang.Program;
 import sibarum.algcad.core.lang.Reading;
 import sibarum.algcad.core.lang.Turnable;
 import sibarum.atchung.Inbox;
@@ -31,19 +34,22 @@ import sibarum.atchung.Out;
 import sibarum.atchung.Step;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.Optional;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 
 /**
  * The controller. <b>The lines are the drawing</b>: everything the person does changes them, and everything shown is read
- * from them. Every step ends by sending the whole {@link Board}, and by having what changed read ({@link Study}) and kept.
+ * from them. Every step ends by sending the whole {@link Board}, and by having what changed read ({@link Study}), measured ({@link Measures}) and kept.
  *
- * <p>Jobs keep no order, so one reading is out at a time, and one write; whatever changed meanwhile goes in the next.
+ * <p>Jobs keep no order, so one reading is out at a time, one measuring and one write; whatever changed meanwhile goes in the next.
  */
 @Component
-@Hears({Studied.class, Kept.class})
-@Publishes({Board.class, Read.class, Keep.class})
+@Hears({Studied.class, Measured.class, Kept.class})
+@Publishes({Board.class, Read.class, Measure.class, Keep.class})
 public final class Drafter {
 
     private static final int CAPACITY = 256;
@@ -100,6 +106,8 @@ public final class Drafter {
      * @param made    how many changes were made, undoing included, which names what a reading is of
      * @param read    the {@code made} that {@code reading} is of
      * @param out     the {@code made} being read, or -1
+     * @param measured the {@code made} of the reading last measured
+     * @param measuring whether a measuring is out
      * @param mosts   what the sliders of the current line end at
      * @param kept    what was last sent to be kept, or null before anything may be
      * @param writing whether a write is out
@@ -108,11 +116,11 @@ public final class Drafter {
      */
     @Withers
     public record State(Sheet sheet, int last, List<Sheet> past, List<Sheet> next, String run, long era, long steps, long made,
-                        long read, long out, Reading reading, Extent extent, List<Integer> mosts, String kept, boolean writing,
+                        long read, long out, long measured, boolean measuring, Reading reading, Extent extent, List<Integer> mosts, String kept, boolean writing,
                         String previous, String keptPrevious, String message, long heard) implements DrafterStateWithers {
 
         public static final State INITIAL = new State(new Sheet(List.of(new Line(1, "")), 1), 1, List.of(), List.of(), "", 0, 0,
-                0, -1, -1, Reading.NOTHING, Extent.NOTHING, List.of(), null, false, "", "", "", 0);
+                0, -1, -1, -1, false, Reading.NOTHING, Extent.NOTHING, List.of(), null, false, "", "", "", 0);
 
         public State {
             past = List.copyOf(past);
@@ -134,8 +142,9 @@ public final class Drafter {
 
     public Drafter(Inbox inbox, Ledger.Builder<State> b) {
         Step<State, Studied> studied = b.step("studied", Drafter::studied);
+        Step<State, Measured> measured = b.step("measured", Drafter::sized);
         Step<State, Kept> kept = b.step("kept", Drafter::kept);
-        b.on(DraftMessages.STUDIED_TOPIC, studied).on(DraftMessages.KEPT_TOPIC, kept);
+        b.on(DraftMessages.STUDIED_TOPIC, studied).on(DraftMessages.MEASURED_TOPIC, measured).on(DraftMessages.KEPT_TOPIC, kept);
         ledger = b.build(inbox, "drafter", CAPACITY);
     }
 
@@ -146,6 +155,10 @@ public final class Drafter {
         if (now.out() < 0 && now.read() != now.made()) {
             out.send(DraftMessages.READ_TOPIC, new Read(now.made(), now.sheet().lines()));
             now = now.withOut(now.made());
+        }
+        if (!now.measuring() && now.measured() != now.read()) {
+            out.send(DraftMessages.MEASURE_TOPIC, new Measure(now.read(), now.reading().program(), now.reading().volumes()));
+            now = now.withMeasuring(true);
         }
         if (!now.writing() && now.kept() != null && !now.kept().equals(now.sheet().text())) {
             boolean known = now.previous().isEmpty() || now.previous().equals(now.keptPrevious());
@@ -162,8 +175,31 @@ public final class Drafter {
         boolean stays = r.program().isEmpty() && s.reading().program().isPresent()
                 && r.notes().values().stream().anyMatch(Reading.Note::alert);
         State now = s.withOut(-1).withRead(a.made());
-        return shown(stays ? now.withReading(new Reading(r.notes(), r.kinds(), List.of(), s.reading().program(), r.volumes()))
-                : now.withReading(r).withExtent(a.extent()), out);
+        // A volume stays as it was until it is measured again.
+        Map<Integer, Reading.Note> notes = new HashMap<>(r.notes());
+        r.volumes().keySet().stream().filter(s.reading().volumes()::containsKey).filter(s.reading().notes()::containsKey)
+                .forEach(line -> notes.putIfAbsent(line, s.reading().notes().get(line)));
+        return shown(now.withReading(new Reading(notes, r.kinds(), r.drawn(), stays ? s.reading().program() : r.program(),
+                r.volumes())), out);
+    }
+
+    /** While a number is dragged this is always of an older one, and still the best there is. Of another shape it is of no use. */
+    private static State sized(State s, Measured m, Out out) {
+        Reading r = s.reading();
+        Map<Integer, Reading.Note> notes = new HashMap<>(r.notes());
+        m.volumes().forEach((line, note) -> {
+            if (same(Optional.ofNullable(r.volumes().get(line)), Optional.of(m.of().volumes().get(line)))) {
+                notes.put(line, note);
+            }
+        });
+        State now = s.withMeasuring(false).withMeasured(m.of().made())
+                .withReading(new Reading(notes, r.kinds(), r.drawn(), r.program(), r.volumes()));
+        return shown(same(r.program(), m.of().program()) ? now.withExtent(m.extent()) : now, out);
+    }
+
+    /** Whether these differ in their numbers at most. */
+    private static boolean same(Optional<Program> a, Optional<Program> b) {
+        return a.map(Program::shape).equals(b.map(Program::shape));
     }
 
     private static State kept(State s, Kept k, Out out) {

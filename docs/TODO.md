@@ -4,6 +4,7 @@
 - **Pasting several lines** puts them in one. Selecting across lines is not possible.
 - **At most 24 numbers** in what is drawn can be turned with no new shader. More work, but each turn makes one.
 - **A shape is looked for within 6 of the middle.** One further out is not found, and one that goes past it says so.
+  `Program.over` would find one further out. What an endless shape is then cut off at has to be decided first.
 - **The first new shape can hold a frame** while the graphics driver compiles it (FN-16).
 - **The icon** is still Distinction Graphs' own. The folder and the repository still have its name too.
 - **The native build** has not been run since the change.

@@ -175,7 +175,7 @@ groups the button with other Java programs, and pinning it pins Java. The native
 | `a: x² + y² ≤ r²` | a shape: where that is so. `≤` and `≥` can be chained. With no name, `x² + y² ≤ 1` is one too |
 | `s = a ∖ b` | a shape made of others: `∪` join, `∩` overlap, `∖` cut. `∩` goes first |
 | `blend(a, b, 1/4)`, `move(a, 1/2, 0, 0)`, `turn(a, x, 1/8)`, `scale(a, 3/4)` | a soft join; and a shape moved, turned (in whole turns), sized |
-| `g(x, y): sin x cos y` | a function. There are `sin cos exp abs sqrt` and `√` |
+| `g(x, y): sin x cos y` | a function. There are `sin cos exp abs sqrt` and `√`. Where a root has no value, an inequality with it is not so |
 | `r + 3/5 = 1` | about numbers. `cott-ledger` reads these, and says beneath what follows: `r = 2/5` |
 | `volume(s)`, `r^2` | a question |
 | `# a note` | nothing. The first one is the drawing's name |
@@ -218,12 +218,12 @@ the person does is a **flow**. Read these in this order.
 | `lang/Lexer.java`, `lang/Parser.java` | a line's tokens; and those as a value or a shape. |
 | `lang/Numbers.java` | the only place that talks to `cott-ledger`. |
 | `lang/Nodes.java`, `lang/Program.java` | **a shape as a distance**, worked out in steps. An inequality is divided by its own slope. A number typed is a slot in a table, so turning it leaves the `Shape` equal, and an equal `Shape` needs no new shader. |
-| `lang/Extent.java` | where a shape is and its volume, by asking many points. |
+| `lang/Extent.java` | where a shape is, by what its distance can be over whole boxes (`Program.over`), so that a small sharp one is not missed; and its volume, by asking many points. |
 | `lang/Turnable.java`, `lang/Signs.java` | a number that can be turned; what is typed for a sign. |
 | `Drafter.java` | **the controller**: the lines, which one the person is on, and the past, as declared steps on one immutable state. |
 | `Board.java`, `DraftMessages.java` | what the view shows; what is asked of the drafter and the jobs. |
 | `Making.java` | what each button writes. |
-| `Study.java`, `Recalls.java`, `Keeps.java` | the jobs: reading the lines, and reading and writing the file. |
+| `Study.java`, `Measures.java`, `Recalls.java`, `Keeps.java` | the jobs: reading the lines, measuring what they say, and reading and writing the file. |
 | `Core.java` | the list of this module's component and jobs. A new one goes on it, or nothing builds it. |
 
 **`algcad-gui`, the view and the framework integration.**
@@ -249,8 +249,8 @@ return Flow.on(TextField.Submitted.class, LINES)                                
         .retrigger(Retrigger.MANY);                                               // no press is lost to the next
 ```
 
-**Showing** is one flow, whatever was asked: it starts on the `Board` every step sends. A second one starts on each reading, and
-has a shader made when what is drawn has another `Shape`. The last picture stays until it is ready.
+**Showing** is one flow, whatever was asked: it starts on the `Board` every step sends. A second one starts each time
+what is drawn has been measured, and has a shader made when that has another `Shape`. The last picture stays until it is ready.
 
 A field's or a slider's change is a *state*: only its latest is sure to be heard, and a newer one cuts the run before it. So the view
 counts what was typed, the board says which it has heard, and the view never writes a field it is behind on.
@@ -264,7 +264,8 @@ The drafter keeps the past, as whole lists of lines. Ctrl+Z is the window's, so 
 
 The GUI loop runs on the main thread, which owns Vulkan, the window and present. The drafter runs on the logic lane and the view on
 the GUI thread; each handles one message at a time and owns its state outright, so there is no lock here. Reading, the shader's
-code and the disk are jobs on the offload lane. Jobs are in no order, so one reading and one write are out at a time.
+code and the disk are jobs on the offload lane. Jobs are in no order, so one reading, one measuring and one write are out at a time.
+Measuring takes far longer than reading, so a reading is shown at once and its volumes and extent follow: a dragged number waits for neither.
 
 ### Motion
 

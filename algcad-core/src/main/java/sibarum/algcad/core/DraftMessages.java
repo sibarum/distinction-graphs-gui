@@ -2,10 +2,14 @@ package sibarum.algcad.core;
 
 import sibarum.algcad.core.lang.Extent;
 import sibarum.algcad.core.lang.Line;
+import sibarum.algcad.core.lang.Program;
 import sibarum.algcad.core.lang.Reading;
+import sibarum.algcad.core.lang.Reading.Note;
 import sibarum.atchung.Topic;
 
 import java.util.List;
+import java.util.Map;
+import java.util.Optional;
 
 /** What the person asks of the {@link Drafter}, and what it asks of the jobs. What a flow's step takes has no topic. */
 public final class DraftMessages {
@@ -70,11 +74,35 @@ public final class DraftMessages {
 
     public static final Topic<Read> READ_TOPIC = Topic.edge(Read.class);
 
-    /** What those say, with volumes among the notes, and where what is drawn is. */
-    public record Studied(long made, Reading reading, Extent extent) {
+    /** What those say. */
+    public record Studied(long made, Reading reading) {
     }
 
     public static final Topic<Studied> STUDIED_TOPIC = Topic.edge(Studied.class);
+
+    /**
+     * Measure what a reading said ({@link Measures}).
+     *
+     * @param made    which reading it is of
+     * @param program what is drawn
+     * @param volumes the shapes whose volume is asked, by the line that asks
+     */
+    public record Measure(long made, Optional<Program> program, Map<Integer, Program> volumes) {
+        public Measure {
+            volumes = Map.copyOf(volumes);
+        }
+    }
+
+    public static final Topic<Measure> MEASURE_TOPIC = Topic.edge(Measure.class);
+
+    /** @param extent where what is drawn is, @param volumes what to say under each line that asked */
+    public record Measured(Measure of, Extent extent, Map<Integer, Note> volumes) {
+        public Measured {
+            volumes = Map.copyOf(volumes);
+        }
+    }
+
+    public static final Topic<Measured> MEASURED_TOPIC = Topic.edge(Measured.class);
 
     /** Read what was kept ({@link Recalls}). */
     public record Recall() {

@@ -16,6 +16,7 @@ import java.util.stream.Stream;
  * @param current the line the person is on
  * @param numbers the numbers in it that can be turned
  * @param reading what the lines say, which is the last answer while a newer one is worked out
+ * @param extent  where what is drawn is, and the volumes in the reading: these are measured after it is read, and may be a little behind
  * @param message what there is to say, or empty
  * @param previous what the drawing that can be brought back is called, which may be empty, or null when none can be
  * @param heard   the count of the last {@link DraftMessages.Typed} this has in it

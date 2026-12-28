@@ -63,6 +63,8 @@ final class View {
     private String dragging = "";
     /** The shape a shader was last asked for, and the one drawn. */
     private Program.Shape asked;
+    /** What the numbers of that were then. */
+    private List<Double> numbers = List.of();
     private TechniqueView before;
     private boolean seen;
     private int w;
@@ -147,18 +149,23 @@ final class View {
     }
 
     /** What to make a shader of, or null when what is drawn needs no other. */
-    Shade needs(Reading r) {
-        Program.Shape shape = r.program().map(Program::shape).orElse(null);
-        if (shape == null || shape.equals(asked)) {
+    Shade needs(Program p) {
+        if (p == null || p.shape().equals(asked)) {
             return null;
         }
-        asked = shape;
-        return new Shade(shape);
+        asked = p.shape();
+        numbers = p.values();
+        return new Shade(asked);
     }
 
     /** A shader is ready. The last picture stays until it is, and one that something newer has overtaken is dropped. */
     void put(Shaded s) {
         if (!s.shape().equals(asked)) {
+            return;
+        }
+        Program p = board.reading().program().orElse(null);
+        if (p == null) {
+            asked = null;   // measured before the drawing was put away
             return;
         }
         TechniqueView.Params params = new TechniqueView.Params();
@@ -168,8 +175,7 @@ final class View {
             before.close();
         }
         before = scene.view();   // may still be on its way out
-        Program p = board.reading().program().orElse(null);
-        scene = new Scene(view, p != null && p.shape().equals(asked) ? p.values() : scene.values(), scene.from(), scene.to(), scene.began());
+        scene = new Scene(view, p.shape().equals(asked) ? p.values() : numbers, scene.from(), scene.to(), scene.began());
         ui.picture().opacity(1);
     }
 
@@ -189,14 +195,17 @@ final class View {
             }
             return;
         }
+        if (p.shape().equals(asked)) {
+            scene = new Scene(scene.view(), p.values(), scene.from(), scene.to(), scene.began());
+        }
         Extent e = b.extent();
+        if (e.equals(Extent.NOTHING)) {
+            return;   // not measured yet, or there is nothing to look at
+        }
         Eye now = scene.to();
         double away = seen ? now.away() : e.radius() * FITS;
         seen = true;
         glide(new Eye(now.yaw(), now.pitch(), away, e.x(), e.y(), e.z(), e.radius()));
-        if (p.shape().equals(asked)) {
-            scene = new Scene(scene.view(), p.values(), scene.from(), scene.to(), scene.began());
-        }
     }
 
     /** What a field says, with what was just typed made a sign; null when that is known already. */
