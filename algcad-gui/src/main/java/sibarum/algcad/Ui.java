@@ -6,6 +6,7 @@ import dev.vexelray.gui.core.Node;
 import dev.vexelray.gui.core.NodeEvent;
 import dev.vexelray.gui.core.edit.History;
 import dev.vexelray.gui.core.input.ClaimScope;
+import dev.vexelray.gui.core.input.FocusCause;
 import dev.vexelray.gui.core.input.Shortcut;
 import dev.vexelray.gui.core.layout.LayoutEnums.AlignItems;
 import dev.vexelray.gui.core.layout.LayoutEnums.Direction;
@@ -83,7 +84,10 @@ final class Ui {
     private final Node picture;
     private Sender<Focused> focused;
     private Sender<Stepped> stepped;
+    /** The line the drafter last said the person is on. */
     private int current = -1;
+    /** The lines the person has gone to since, which it has yet to say. */
+    private final List<Integer> went = new ArrayList<>();
 
     Ui(Gui gui, TitleBar titleBar) {
         this.gui = gui;
@@ -195,7 +199,12 @@ final class Ui {
         field.node().width(Length.grow(1)).font("mono").textSize(MATH);
         gui.landmark(Landmarks.LINE + l.id(), field.node());
         gui.hear(field.node(), NodeEvent.FOCUS, e -> {
-            if (e.gained()) {
+            // Only the person's own move. The drafter knows of one it asked for, and hearing of it after another click it would go
+            // back, whose answer would undo that click, and so on without end.
+            if (e.gained() && e.cause() != FocusCause.PROGRAM) {
+                if (l.id() != (went.isEmpty() ? current : went.getLast())) {
+                    went.add(l.id());
+                }
                 focused.send(new Focused(l.id()));
             }
         });
@@ -267,10 +276,18 @@ final class Ui {
         status.text(Landmarks.STATUS_DRAWN, b.blank() ? "Nothing to draw yet" : drawn.isEmpty() ? b.reading().program().isPresent() ? "Drawn: what could last be read" : "Nothing drawn" : "Drawn: " + String.join(", ", drawn));
         status.text(Landmarks.STATUS_MESSAGE, b.message());
         // Only when the drafter moved the person somewhere, or took a line away under the pointer, never because a click has
-        // not reached it yet.
+        // not reached it yet. Nor when it only answers a click: the keyboard is there already, or on a line clicked since.
         if (b.current() != current || gone) {
             current = b.current();
-            gui.focus(rows.get(current).field.node());
+            int answered = went.lastIndexOf(current);
+            if (answered >= 0) {
+                went.subList(0, answered + 1).clear();
+            } else {
+                went.clear();
+            }
+            if (answered < 0 || gone) {
+                gui.focus(rows.get(current).field.node());
+            }
         }
     }
 

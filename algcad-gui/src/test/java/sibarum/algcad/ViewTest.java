@@ -6,6 +6,8 @@ import dev.vexelray.framework.shell.Heard;
 import dev.vexelray.framework.shell.Shell;
 import dev.vexelray.framework.shell.VexelApplication;
 import dev.vexelray.gui.core.Cuts;
+import dev.vexelray.gui.core.layout.Rect;
+import dev.vexelray.gui.core.spi.Seams;
 import dev.vexelray.gui.widget.Button;
 import dev.vexelray.gui.widget.Slider;
 import dev.vexelray.gui.widget.TextField;
@@ -15,9 +17,12 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import sibarum.algcad.core.Board;
 import sibarum.algcad.core.Making;
+import sibarum.tactroller.api.InputEvent;
+import sibarum.tactroller.api.MouseButton;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.function.Predicate;
@@ -48,8 +53,7 @@ class ViewTest {
         boards = frames.hear(Board.TOPIC);
         cuts = Cuts.watch(shell.gui());
         shell.bus().publish(WindowOpened.TOPIC, new WindowOpened("main"));
-        // By then the window has put the person on the last line, which would undo a click sent sooner.
-        until("the first drawing, read and measured", b -> b.reading().drawn().equals(List.of("s")) && b.extent().volume() > 0);
+        until("the first drawing, read", b -> b.reading().drawn().equals(List.of("s")));
     }
 
     @AfterEach
@@ -210,11 +214,58 @@ class ViewTest {
         return String.join("\n", b.lines().stream().map(l -> l.text()).toList());
     }
 
+    /** Clicked quickly, one line and then another, the person is on those two and no other: no answer to the first brings them back. */
+    @Test
+    void twoQuickClicksEndOnTheSecond() {
+        List<Integer> ids = newest().lines().stream().map(l -> l.id()).toList();
+        // The lines open as the window does, and one that has not has no place to be clicked.
+        frames.until("the lines to be open", () -> ids.stream().allMatch(id -> wiring.ui().field(id).node().layout().visibleRect().h() > 30));
+        for (int between = 1; between <= 4; between++) {
+            for (int first = 1; first < 5; first++) {
+                int from = boards.all().size();
+                List<Integer> clicked = List.of(ids.get(first), ids.get(first + 2));
+                for (int line : clicked) {
+                    click(line);
+                    for (int i = 0; i < between; i++) {
+                        frames.step();
+                        assertTrue(keyboard(line), "taken back to another line, with " + between + " frames between");
+                    }
+                }
+                for (int i = 0; i < 30 || newest().current() != clicked.getLast(); i++) {
+                    frames.step();
+                    assertTrue(keyboard(clicked.getLast()), "taken back to another line, with " + between + " frames between");
+                    assertTrue(i < 2000, "the drafter never heard of it");
+                }
+                List<Integer> went = new ArrayList<>();
+                for (Board b : boards.all().subList(from, boards.all().size())) {
+                    if (went.isEmpty() || went.getLast() != b.current()) {
+                        went.add(b.current());
+                    }
+                }
+                assertEquals(clicked, went.subList(Math.max(0, went.size() - 2), went.size()), "with " + between + " frames between: " + went);
+                assertTrue(went.size() <= 3, "with " + between + " frames between: " + went);
+                assertTrue(keyboard(clicked.getLast()), "and types there");
+            }
+        }
+    }
+
+    private boolean keyboard(int line) {
+        return Seams.of(shell.gui()).focusState().nodeId() == wiring.ui().field(line).node().id();
+    }
+
+    private void click(int line) {
+        Rect at = wiring.ui().field(line).node().layout().visibleRect();
+        int x = Math.round(at.x() + at.w() / 2);
+        int y = Math.round(at.y() + at.h() / 2);
+        shell.bus().publish(shell.gui().input(), new InputEvent.ButtonPressed(MouseButton.LEFT, x, y, System.nanoTime()));
+        shell.bus().publish(shell.gui().input(), new InputEvent.ButtonReleased(MouseButton.LEFT, x, y, System.nanoTime()));
+    }
+
     @Test
     void aLineIsAddedAtTheEndAndAnyLineRemoved() {
         int first = newest().lines().getFirst().id();
         int second = newest().lines().get(1).id();
-        shell.gui().focus(wiring.ui().field(first).node());
+        click(first);
         until("the first line", b -> b.current() == first);
         press(Landmarks.SHEET_ADD);
         Board b = until("a line", x -> x.lines().size() == 9);

@@ -31,6 +31,71 @@ reasons and the full method.
 
 ## Milestones
 
+## algCAD, *write equations, get shapes* · 2026-12-28
+
+6 findings (FN-16 to FN-21), none of them architectural here. FN-20 and FN-21 are the person's, from using it; FN-21 was fixed upstream in
+November. FN-18 was met again in the scripts that type the most. A note on what this was written from: the second day was read back by the one who
+did it, and the first (the prototype, New, the gallery) only from its commits and notes.
+
+A new application in the old one's place, in two days. The second went to a review that found five things wrong. All five were real: three
+were fixed, measuring became a job of its own, and a plan that could not have worked was corrected before anybody built it.
+
+### The shapes
+
+| | The promise | What happened | How it looked |
+| --- | --- | --- | --- |
+| **The frame thread never waits** | slow work is a job | a pipeline is made at its first draw (FN-16) | a held frame, only for a shape never seen before |
+| **A flow owns what it started** | RESTART cuts the run before it (FN-18) | its ask waits out its five seconds | a warning per keystroke, which teaches everybody not to read warnings |
+| **The type says what is meant** | the compiler finds the mistake | two clocks are both a `long` (FN-19) | a window that never settles, and tests that pass |
+| **The window says what it is** | what is on screen is so | one without the keyboard hardly says so (FN-20) | typing into the program behind |
+| **The part is in the box** | widgets for what every application has | a one-line field cannot wrap (FN-17) | a long equation that scrolls |
+
+### What would stop each
+
+1. **A technique realised off the frame thread**, and shown when it is ready.
+2. **A cut run ends everything it was waiting for**, quietly. This is milestone 1's number 1 again, for a fourth reason.
+3. **A type for each clock.**
+4. **A window that is not in front looks it**, title bar included, and one that opens so flashes its taskbar button.
+5. **A one-line field that wraps and grows.**
+
+### The Flow API, a fourth time
+
+Measuring was split from reading with one message, one job and one step. The flow that makes shaders starts on the measuring and not on
+the reading, which was one line. Nothing about threads was written, and no other flow was touched.
+
+What it did not say was what comes sooner now. The first reading arrives before the window has settled, and two tests that had leaned on
+the wait failed. They were made to wait again, and what they had found was a real fault: a focus the drafter asked for was heard as the
+person's, so two quick clicks on two lines sent them from one to the other without end. The tests are as they were, and `Ui` asks.
+
+### My own mistakes
+
+- **Told the person two things about the framework that were not so.** That nothing draws a window without the keyboard differently: the
+  ring is at half strength. And, as a finding, that a focus does not say who moved it: `FocusCause` does, and it was this application that
+  did not ask. A search that found nothing was taken for there being nothing. Both came out while they were being written down, by reading
+  the type. Rule: before saying the framework lacks something, open the type it would be in.
+- **The same scripted edit went wrong twice.** An unescaped `|` put a method at the top of `View.java`, later the same day as it had put half a table
+  row at the top of the README. Milestone 3 has the rule, *read the diff before believing a run*, and it caught both. It did not stop the
+  second. Rule: edit with the editor; a script is for the same change in many places.
+- **Leaned on a test that passed by luck.** The volume of a box was right to a part in 200 because of where the grid fell. Moving the search
+  moved the grid, and it was out by one in 50. Rule: measure against what is known, for several shapes, before and after.
+- **Wrote a bound that said too much.** Two drawings of the gallery "did not end", since what a box may hold is more than what it does. The
+  gallery found it; the tests would not have. It is a test now.
+- **Turned a number to what it was already.** A new test dragged 3/5 to 3/5 and waited ten seconds for something to change.
+- **Made two tests wait when they had found something.** Called it the test's timing, and it was the focus loop above. Rule: a test that
+  fails because something came sooner is asked what a quick person would see.
+- **Explained a failure before looking at it.** The test of two clicks failed after half the fix, a reason was found and the other half
+  written. The reason was true and was not why: the test clicked lines that had not opened yet. Rule: print what happened first, and take each
+  half of a fix out to see the test fail.
+
+### What to keep exactly as it is
+
+- **The gallery.** Ten drawings nobody made as tests, and the best test there is: every change to measuring was held against all of them.
+- **A picture taken before the fix.** The review expected blank pixels where a root has no value. There were none: the picture drew half a
+  ball that is not there.
+- **A number is a slot.** It is why a drag could be let go ahead of its measuring: the shape is the same, so only the numbers move.
+- **One script for every build.** The same five ran on the JVM and on both native executables, and the pictures differed by a caret.
+- **The person using it while it is built.** A drawing they had not been able to be rid of for quite a while went with the first New.
+
 ## Redesign R0 and R1, *the rules* and *editing loses nothing* · 2026-12-23
 
 No findings: nothing here met the framework but messages it already had.

@@ -222,3 +222,29 @@ A glide begun at `System.nanoTime()` and measured against `presentNanos` never e
 `monoNanos`. The javadoc says so, but nothing fails: the headless tests passed, and only `ottermate`'s `settle` showed it.
 
 Upstream: give the `@View` the frame's own time where it begins a motion, or a type for each clock.
+
+## FN-20 · A window that opens without the keyboard looks as if it had it 🔬
+
+Seen by the person, more than once: the window opens, looks focused, and what is typed goes to the window behind it. The cause was read
+in the source on 2026-12-28 and **not reproduced**.
+
+The window is hidden until its first frame, which was 3 seconds after the start in that day's log. Then `Win32Window.show()` calls
+`ShowWindow(SW_SHOW)` and does not look at what came of it. Windows does not give the foreground to a window whose person has clicked or
+typed elsewhere since the launch (`background-runs.md` says so of agents' runs). The window knows it has no
+keyboard and says so faintly: the focus ring is drawn at half strength (`TreeRenderer.recordRing`), and the caret does not blink. The title
+bar looks the same, and a person who has not seen the full ring has nothing to compare the half one with.
+
+To reproduce: launch, and click another window before this one shows. Launched and left alone, it should have the keyboard.
+
+Upstream, in this order: draw the title bar quieter while the window is not in front, as other programs do; after `show()`, ask whether it is,
+and flash its taskbar button if not; show the window sooner. Not: force it to the front. Windows refuses that to protect what the person is
+typing.
+
+## FN-21 · One click on a close button closed two windows: fixed, and still in older builds 📋
+
+Seen by the person, before today. Every VexelRay process hears every click on the desktop and asks whose it is. The front window closed
+before the one behind had asked, which then found itself uncovered, with the pointer over its own close button. tactroller's
+`acceptButton` tells it in full: fixed in `408cb23` (2026-11-13) and `b12cfe8` (2026-11-25).
+
+It is the window *behind* that has to have the fix, so an application built before those still does it, whatever is in front. If two built
+since do it, this is open again.
