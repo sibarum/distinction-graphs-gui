@@ -1,0 +1,11 @@
+<svg color="#e9ecf2" width="64" height="64" viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg">
+<defs>
+<mask id="alg64takeawaym" maskUnits="userSpaceOnUse" x="0" y="0" width="64" height="64">
+<rect width="64" height="64" fill="#000"/>
+<circle cx="24" cy="25" r="18.0" fill="#fff"/><circle cx="40" cy="39" r="19.9" fill="#000"/><circle cx="40" cy="39" r="15.1" fill="none" stroke="#fff" stroke-width="3"/>
+</mask>
+</defs>
+<g mask="url(#alg64takeawaym)">
+<rect width="64" height="64" fill="currentColor"/>
+</g>
+</svg>

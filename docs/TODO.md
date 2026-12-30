@@ -18,3 +18,6 @@
   A path is a minute long. One that could not be followed that far just ends, and nothing says why.
 - **Letters typed faster than a person types** land in the wrong place: after Enter they go into the old line until the new one is there, and
   after a code such as `\sqrt` some go in where its sign was put. Seen only from a script (`checks/play.txt` waits for each line).
+- **Undo pressed in the same frame or two as a change** can be ignored, lose the redo, or leave one undo that does nothing: the window's history
+  hears of a change only when the board comes back (FN-8). Seen only from a test with no frame between them.
+- **Which file a drawing is saved in** is forgotten when the application ends, so Save asks again.

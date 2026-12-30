@@ -269,3 +269,24 @@ by. Naming Cancel's address would not do: the editor already answers to it, and 
 Then for every message, on 2026-12-30 (vexelray-gui `d70e9d33`): a plain mailbox on a widget's topic is its own window's, and a closed window hears
 no events, so nothing waits for one that may never open. What is sent to its own widgets still arrives. An answer that has to be heard whether or
 not a window is still open is the main window's to hear.
+
+## FN-23 · A split's minimum does not hold when the window narrows, and a percent minimum is nothing 🔬
+
+The picture is between two panels that can be dragged wider, so two `SplitPane`s, one in the other. `minFirst` and `minSecond`
+only stop a drag. Made narrower, the window took all of it from the picture, since a panel's size is fixed and the picture grows
+into what is left. Vexplore has the same as its own FN-2. `Sides` hears the sizes, gives both panels a percent when they have too much, and gives
+their own sizes back when there is room.
+
+Two smaller things came with it. A minimum in `percent` is resolved with a basis of 0, so it is no minimum, and nothing says so:
+a test found it. `Length.vw` works, because the split passes its own size as the viewport. And a `Resized` says nothing before the first
+drag, so whether a panel was dragged is told by comparing `sizeDp()` with what it was.
+
+Upstream: hold the minimums at layout, the sized pane giving way down to its own, and resolve a percent against the split.
+
+## FN-24 · A widget whose node has left still answers to its name 🔬
+
+A line taken away and undone more than about 150 ms later stopped the application: `two mailboxes answer to 'main.line.3'`. `Keyed` gives a key
+its old node back while that is still leaving, and builds another once it has gone. The old `TextField` was not closed, so its name was
+taken. `Keyed` says nothing when a node has gone, so `Ui.show` finds out by `NodeLayout.ABSENT` before each `reconcile`, and closes the field.
+
+Upstream: `Keyed` tells who built a node when it has gone for good, or a widget's address ends with its node.

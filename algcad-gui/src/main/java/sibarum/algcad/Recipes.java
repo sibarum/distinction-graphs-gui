@@ -6,6 +6,7 @@ import dev.vexelray.gui.core.layout.Length;
 import dev.vexelray.gui.widget.TitleBar;
 import dev.vexelray.runtime.api.Configuration;
 import dev.vexelray.runtime.api.Provides;
+import dev.vexelray.runtime.home.Settings;
 
 /** What this module builds, a method for each part. The generated wiring calls each once, when what it takes is there. */
 @Configuration
@@ -18,7 +19,7 @@ final class Recipes {
     }
 
     @Provides
-    Ui ui(Gui gui, TitleBar titleBar) {
-        return new Ui(gui, titleBar);
+    Ui ui(Gui gui, TitleBar titleBar, Settings settings) {
+        return new Ui(gui, titleBar, settings);
     }
 }

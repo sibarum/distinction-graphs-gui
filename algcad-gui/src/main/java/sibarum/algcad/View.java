@@ -114,6 +114,11 @@ final class View {
         gui.hear(ui.picture(), NodeEvent.WHEEL, e -> look(scene.to().yaw(), scene.to().pitch(),
                 Math.clamp(scene.to().away() * Math.exp(e.dy() * .0026), scene.to().radius() * .6, scene.to().radius() * 14)));
         gui.cursor(ui.picture(), CursorShape.GRAB);
+        command(keys, "file.new", "New drawing", Command.NEW, Shortcut.of(Key.N, Modifier.CONTROL));
+        command(keys, "file.open", "Open a drawing", Command.OPEN, Shortcut.of(Key.O, Modifier.CONTROL));
+        command(keys, "file.save", "Save the drawing", Command.SAVE, Shortcut.of(Key.S, Modifier.CONTROL));
+        command(keys, "file.save-as", "Save the drawing in another file", Command.SAVE_AS, Shortcut.of(Key.S, Modifier.CONTROL, Modifier.SHIFT));
+        ui.files(intents);
         command(keys, "line.remove", "Remove the line", Command.REMOVE, Shortcut.of(Key.D, Modifier.CONTROL));
         command(keys, "view.fit", "Fit what is drawn", Command.FIT, Shortcut.of(Key.F, Modifier.CONTROL));
         command(keys, "view.play", "Play or pause", Command.PLAY, Shortcut.of(Key.SPACE, Modifier.CONTROL));

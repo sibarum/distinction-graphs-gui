@@ -1,0 +1,11 @@
+<svg color="#e9ecf2" width="16" height="16" viewBox="0 0 16 16" xmlns="http://www.w3.org/2000/svg">
+<defs>
+<mask id="alg16blendm" maskUnits="userSpaceOnUse" x="0" y="0" width="16" height="16">
+<rect width="16" height="16" fill="#000"/>
+<path d="M4.73 8.84 A3.75 3.75 0 1 1 8.73 4.71 A2.75 2.75 0 0 0 11.27 7.16 A3.75 3.75 0 1 1 7.27 11.29 A2.75 2.75 0 0 0 4.73 8.84 Z" fill="#fff"/>
+</mask>
+</defs>
+<g mask="url(#alg16blendm)">
+<rect width="16" height="16" fill="currentColor"/>
+</g>
+</svg>

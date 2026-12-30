@@ -1,0 +1,11 @@
+<svg color="#e9ecf2" width="16" height="16" viewBox="0 0 16 16" xmlns="http://www.w3.org/2000/svg">
+<defs>
+<mask id="alg16conem" maskUnits="userSpaceOnUse" x="0" y="0" width="16" height="16">
+<rect width="16" height="16" fill="#000"/>
+<path d="M8 1.750 L13.750 11.750 A5.75 2.75 0 0 1 2.250 11.750 Z" fill="#fff" stroke="#fff" stroke-width="0.75" stroke-linejoin="round"/><path d="M1.500 7.900 A6.5 2.7 0 0 0 14.500 7.900" fill="none" stroke="#000" stroke-width="1.1" stroke-linecap="butt" stroke-linejoin="round"/>
+</mask>
+</defs>
+<g mask="url(#alg16conem)">
+<rect width="16" height="16" fill="currentColor"/>
+</g>
+</svg>

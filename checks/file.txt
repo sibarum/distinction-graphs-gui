@@ -1,0 +1,28 @@
+# The File menu, and a line that comes back long after it went. Run as draw.txt says, in a home of its own. Open and Save are not
+# pressed here: they put up the system's own picker, which no script can answer. ViewTest answers for it.
+await status.drawn Drawn: s
+settle
+click titlebar-menu.file
+settle
+shot target/shots/file-1-menu.png
+tree
+key ESCAPE
+settle
+click remove.3
+settle
+key CTRL+Z
+await status.drawn Drawn: s
+settle
+key CTRL+Y
+await status.drawn Drawn: what could last be read
+settle
+click do.undo
+await status.drawn Drawn: s
+settle
+shot target/shots/file-2-back.png
+key CTRL+N
+await status.drawn Nothing to draw yet
+settle
+shot target/shots/file-3-new.png
+key CTRL+Z
+await status.drawn Drawn: s

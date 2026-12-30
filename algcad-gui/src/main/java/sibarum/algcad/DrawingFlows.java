@@ -1,5 +1,6 @@
 package sibarum.algcad;
 
+import dev.vexelray.framework.core.Picked;
 import dev.vexelray.framework.core.WindowOpened;
 import dev.vexelray.gui.widget.Button;
 import dev.vexelray.gui.widget.Slider;
@@ -30,6 +31,8 @@ import sibarum.algcad.core.DraftMessages.Typed;
 import sibarum.algcad.core.DraftMessages.Undo;
 import sibarum.algcad.core.Drafter;
 import sibarum.algcad.core.Drafter.State;
+import sibarum.algcad.core.FileMessages.OpenFile;
+import sibarum.algcad.core.FileMessages.SaveFile;
 import sibarum.algcad.core.Making;
 import sibarum.algcad.core.Recalls;
 import sibarum.algcad.march.Shade;
@@ -159,13 +162,21 @@ final class DrawingFlows {
                 .retrigger(Retrigger.MANY);
     }
 
-    /** <b>A chord</b>, or the window's history undoing. */
+    /** <b>A file is chosen</b>, to open or to save in, or neither. */
+    static Flow choosing() {
+        return Flow.on(Picked.class).then(Picked.class, Flow.step(State.class, Drafter::picked)).retrigger(Retrigger.MANY);
+    }
+
+    /** <b>A chord</b>, a line of the File menu, or the window's history undoing. */
     static Flow commanding() {
         return Flow.on(Intent.class)
                 .then(Intent.class, Flow.decide(DrawingFlows::asks))
                 .then(Remove.class, Flow.step(State.class, Drafter::remove))
                 .or(Undo.class, Flow.step(State.class, Drafter::undo))
                 .or(Redo.class, Flow.step(State.class, Drafter::redo))
+                .or(New.class, Flow.step(State.class, Drafter::begin))
+                .or(OpenFile.class, Flow.step(State.class, Drafter::open))
+                .or(SaveFile.class, Flow.step(State.class, Drafter::save))
                 .retrigger(Retrigger.MANY);
     }
 
@@ -274,6 +285,10 @@ final class DrawingFlows {
             case REMOVE -> new Remove(Remove.HERE);
             case UNDO -> new Undo();
             case REDO -> new Redo();
+            case NEW -> new New();
+            case OPEN -> new OpenFile();
+            case SAVE -> new SaveFile(false);
+            case SAVE_AS -> new SaveFile(true);
             default -> null;
         };
     }

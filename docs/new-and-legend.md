@@ -32,7 +32,7 @@ Two slices, New first. Neither needs the other.
 **Done when** New, quit, start again and Bring back gives the old lines, and New then Undo does too.
 
 **Built with it:** *Add a line* under the lines, and a bin at the end of each. Enter and Ctrl+D did both already, and nothing on screen
-said so. New is a word with no icon, as the buttons beside it are.
+said so. New was a word with no icon until 2026-12-30, when the buttons got theirs.
 
 ## 2. The controls legend
 

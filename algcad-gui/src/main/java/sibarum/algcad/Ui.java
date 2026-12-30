@@ -1,18 +1,21 @@
 package sibarum.algcad;
 
 import dev.vexelray.gui.core.Gui;
+import dev.vexelray.gui.core.IconSource;
 import dev.vexelray.gui.core.Keyed;
 import dev.vexelray.gui.core.Node;
 import dev.vexelray.gui.core.NodeEvent;
 import dev.vexelray.gui.core.edit.History;
 import dev.vexelray.gui.core.input.ClaimScope;
 import dev.vexelray.gui.core.input.FocusCause;
+import dev.vexelray.gui.core.input.Menu;
 import dev.vexelray.gui.core.input.Shortcut;
 import dev.vexelray.gui.core.layout.LayoutEnums.AlignItems;
 import dev.vexelray.gui.core.layout.LayoutEnums.Direction;
 import dev.vexelray.gui.core.layout.Length;
 import dev.vexelray.gui.core.layout.NodeLayout;
 import dev.vexelray.gui.core.style.Role;
+import dev.vexelray.gui.core.style.Shape;
 import dev.vexelray.gui.core.text.Ellipsis;
 import dev.vexelray.gui.core.text.Span;
 import dev.vexelray.gui.icons.Icon;
@@ -22,10 +25,12 @@ import dev.vexelray.gui.widget.Slider;
 import dev.vexelray.gui.widget.StatusBar;
 import dev.vexelray.gui.widget.TextField;
 import dev.vexelray.gui.widget.TitleBar;
+import dev.vexelray.runtime.home.Settings;
 import sibarum.algcad.LineMessages.Focused;
 import sibarum.algcad.LineMessages.Stepped;
 import sibarum.algcad.core.Board;
 import sibarum.algcad.core.Making;
+import sibarum.algcad.core.Widths;
 import sibarum.algcad.core.lang.Line;
 import sibarum.algcad.core.lang.Reading;
 import sibarum.atchung.Sender;
@@ -76,14 +81,14 @@ final class Ui {
     private final Map<Integer, Row> rows = new HashMap<>();
     /** Those and the ones still fading out: a line undone back in that time gets its old node, and so its old row. */
     private final Map<Node, Row> built = new HashMap<>();
-    private final Map<Making, Button> makes = new HashMap<>();
+    private final Map<Making, IconButton> makes = new HashMap<>();
     private final Node name;
     private final Button bringBack;
-    private final Button undo;
-    private final Button redo;
+    private final IconButton undo;
+    private final IconButton redo;
     private final Node picture;
     private final Node player;
-    private final Button play;
+    private final IconButton play;
     private final Slider time;
     private final Node timeSaid;
     private String said = "";
@@ -95,7 +100,7 @@ final class Ui {
     /** The lines the person has gone to since, which it has yet to say. */
     private final List<Integer> went = new ArrayList<>();
 
-    Ui(Gui gui, TitleBar titleBar) {
+    Ui(Gui gui, TitleBar titleBar, Settings settings) {
         this.gui = gui;
         this.titleBar = titleBar;
         status = new StatusBar(gui).slot(Landmarks.STATUS_DRAWN, StatusBar.Side.LEFT, "")
@@ -107,46 +112,64 @@ final class Ui {
         name = gui.text("").fontWeight(600).textColor(Role.INK).width(Length.grow(1)).wordWrap(false).ellipsis(Ellipsis.END);
         gui.landmark(Landmarks.NAME, name);
         Node header = gui.row().width(Length.FILL).gap(Length.rem(.5f)).padding(Length.ZERO, Length.rem(.4f)).alignItems(AlignItems.CENTER)
-                .scroll(false, false).children(name, button(Landmarks.SHEET_NEW, "New", Button.Kind.SECONDARY).node());
+                .scroll(false, false).children(name, tool(Landmarks.SHEET_NEW, Icon.NEW, "New").node());
         Node all = gui.column().width(Length.FILL).gap(Length.rem(.15f)).alignItems(AlignItems.STRETCH).scroll(false, false);
         lines = all.keyed(Line::id, this::line);
         bringBack = button(Landmarks.SHEET_BRING_BACK, "", Button.Kind.SECONDARY);
         bringBack.node().visible(false);
         Node under = gui.row().width(Length.FILL).gap(Length.rem(.5f)).padding(Length.rem(.4f), Length.rem(1.8f)).scroll(false, false)
-                .children(button(Landmarks.SHEET_ADD, "Add a line", Button.Kind.SECONDARY).node(), bringBack.node());
+                .children(tool(Landmarks.SHEET_ADD, Icon.PLUS, "Add a line").node(), bringBack.node());
         Node list = gui.column().width(Length.FILL).height(Length.grow(1)).padding(Length.rem(.4f))
                 .alignItems(AlignItems.STRETCH).scroll(false, true).children(all, under);
-        Node left = gui.column().width(Length.rem(37.5f)).height(Length.FILL).padding(Length.rem(.6f)).gap(Length.rem(.5f))
+        Node left = gui.column().width(Length.FILL).height(Length.FILL).padding(Length.rem(.6f)).gap(Length.rem(.5f))
                 .alignItems(AlignItems.STRETCH).background(Role.CHROME).scroll(false, false)
                 .children(header, list, note("Type \\cap ∩   \\cup ∪   \\cut ∖   <= ≤   ^2 ²   \\grad ∇").padding(Length.rem(.4f)));
 
-        undo = button(Intent.Command.UNDO.landmark(), "Undo", Button.Kind.SECONDARY);
-        redo = button(Intent.Command.REDO.landmark(), "Redo", Button.Kind.SECONDARY);
-        Button fit = button(Intent.Command.FIT.landmark(), "Fit", Button.Kind.SECONDARY);
-        picture = gui.column().width(Length.grow(1)).height(Length.FILL).padding(Length.rem(1)).alignItems(AlignItems.START)
+        undo = tool(Intent.Command.UNDO.landmark(), Icon.UNDO, "Undo");
+        redo = tool(Intent.Command.REDO.landmark(), Icon.REDO, "Redo");
+        IconButton fit = tool(Intent.Command.FIT.landmark(), AlgCadIcon.FIT, "Fit");
+        picture = gui.column().width(Length.FILL).height(Length.FILL).padding(Length.rem(1)).alignItems(AlignItems.START)
                 .scroll(false, false).children(gui.row().gap(Length.rem(.5f)).children(undo.node(), redo.node(), fit.node()),
                         gui.box().height(Length.grow(1)).width(Length.rem(1)).hitInert(true));
-        play = button(Intent.Command.PLAY.landmark(), "Play", Button.Kind.SECONDARY);
-        play.node().width(Length.rem(4.5f));
+        play = tool(Intent.Command.PLAY.landmark(), Icon.PLAY, "Play");
         time = new Slider(gui, 0).name(Landmarks.TIME).undoable(false);
         time.node().width(Length.grow(1));
         gui.landmark(Landmarks.TIME, time.node());
         timeSaid = gui.text("").textSize(SMALL).textColor(Role.INK).width(Length.rem(6)).wordWrap(false);
         gui.landmark(Landmarks.TIME_SAID, timeSaid);
         player = gui.row().width(Length.FILL).gap(Length.rem(.6f)).alignItems(AlignItems.CENTER).scroll(false, false)
-                .children(play.node(), button(Intent.Command.START.landmark(), "Back to start", Button.Kind.SECONDARY).node(), time.node(), timeSaid);
+                .children(play.node(), tool(Intent.Command.START.landmark(), Icon.STEP_BACK, "Back to start").node(), time.node(), timeSaid);
         gui.landmark(Landmarks.PLAYER, player);
         player.visible(false);
         picture.append(player);
         gui.landmark(Landmarks.PICTURE, picture);
 
-        Node right = gui.column().width(Length.rem(16)).height(Length.FILL).padding(Length.rem(1)).gap(Length.rem(.6f))
+        Node right = gui.column().width(Length.FILL).height(Length.FILL).padding(Length.rem(1)).gap(Length.rem(.6f))
                 .alignItems(AlignItems.STRETCH).background(Role.CHROME).scroll(false, true);
         right.children(heading("New shape"), buttons(0, 6), heading("Combine"), buttons(6, 10), heading("Transform"), buttons(10, 13));
 
-        Node body = gui.row().width(Length.FILL).height(Length.grow(1)).alignItems(AlignItems.STRETCH).scroll(false, false)
-                .children(left, picture, right);
-        gui.root().direction(Direction.COLUMN).background(Role.PAGE).children(titleBar.node(), body, status.node());
+        Sides body = new Sides(gui, left, width(settings, Landmarks.PANEL_LEFT, Length.rem(37.5f)), Length.rem(20), picture,
+                right, width(settings, Landmarks.PANEL_RIGHT, Length.rem(16)), Length.rem(13));
+        gui.landmark(Landmarks.LINES, left);
+        gui.landmark(Landmarks.TOOLS, right);
+        gui.root().direction(Direction.COLUMN).background(Role.PAGE).children(titleBar.node(), body.node(), status.node());
+    }
+
+    /** As wide as the person last made it, or else {@code usual}. */
+    private static Length width(Settings settings, String panel, Length usual) {
+        float dp = Widths.of(settings, panel);
+        return dp > 0 ? Length.dp(dp) : usual;
+    }
+
+    /** What the File menu holds. Each line does what its chord does, and says which that is. */
+    void files(Sender<Intent> intents) {
+        titleBar.menu(Landmarks.FILE, "File", Menu.builder()
+                .item("New", intents, new Intent(Intent.Command.NEW)).command("file.new")
+                .item("Open…", intents, new Intent(Intent.Command.OPEN)).command("file.open")
+                .separator()
+                .item("Save", intents, new Intent(Intent.Command.SAVE)).command("file.save")
+                .item("Save as…", intents, new Intent(Intent.Command.SAVE_AS)).command("file.save-as")
+                .build());
     }
 
     void says(Sender<Focused> focused, Sender<Stepped> stepped) {
@@ -174,7 +197,7 @@ final class Ui {
         if (!any) {
             return;
         }
-        play.label(on ? "Pause" : "Play");
+        play.icon(on ? Icon.PAUSE : Icon.PLAY).label(on ? "Pause" : "Play");
         if (part >= 0) {
             time.show(part);
         }
@@ -206,6 +229,38 @@ final class Ui {
         return b;
     }
 
+    private IconButton icon(String landmark, IconSource icon, String label) {
+        IconButton b = new IconButton(gui, icon, label).name(landmark).ink(Role.INK);
+        gui.landmark(landmark, b.node());
+        return b;
+    }
+
+    /** One that is its icon alone. Its label is what it is called to a script and a screen reader. */
+    private IconButton tool(String landmark, IconSource icon, String label) {
+        IconButton b = icon(landmark, icon, label).size(Length.rem(2.1f), Length.rem(1.1f));
+        b.node().border(Shape.HAIRLINE, Role.LINE);
+        return b;
+    }
+
+    private static IconSource icon(Making m) {
+        return switch (m) {
+            case BALL -> AlgCadIcon.BALL;
+            case BOX -> AlgCadIcon.BOX;
+            case CYLINDER -> AlgCadIcon.CYLINDER;
+            case CONE -> AlgCadIcon.CONE;
+            case RING -> AlgCadIcon.RING;
+            case GYROID -> AlgCadIcon.GYROID;
+            case JOIN -> AlgCadIcon.JOIN;
+            // The suite's own CUT is a pair of scissors.
+            case CUT -> AlgCadIcon.TAKE_AWAY;
+            case OVERLAP -> AlgCadIcon.OVERLAP;
+            case BLEND -> AlgCadIcon.BLEND;
+            case MOVE -> Icon.PAN;
+            case TURN -> Icon.ROTATE;
+            case SCALE -> Icon.SCALE;
+        };
+    }
+
     /** The buttons from one to before another, three beside each other. */
     private Node buttons(int from, int to) {
         Node all = gui.column().width(Length.FILL).gap(Length.rem(.4f)).alignItems(AlignItems.STRETCH);
@@ -217,7 +272,8 @@ final class Ui {
                     continue;
                 }
                 Making m = Making.values()[j];
-                Button b = button(Landmarks.MAKE + m.name().toLowerCase(java.util.Locale.ROOT), m.label, Button.Kind.SECONDARY);
+                IconButton b = icon(Landmarks.MAKE + m.name().toLowerCase(java.util.Locale.ROOT), icon(m), m.label)
+                        .tile(Length.rem(4.4f), Length.rem(1.5f));
                 b.node().width(Length.grow(1));
                 makes.put(m, b);
                 row.append(b.node());
@@ -305,13 +361,20 @@ final class Ui {
             }
         }
         boolean gone = rows.keySet().removeIf(id -> b.lines().stream().noneMatch(l -> l.id() == id));
+        // Before any line is built: one that comes back after its old field has gone answers to the same name.
+        built.entrySet().removeIf(e -> {
+            boolean left = !rows.containsValue(e.getValue()) && e.getKey().layout() == NodeLayout.ABSENT;
+            if (left) {
+                e.getValue().field.close();
+            }
+            return left;
+        });
         int[] n = {0};
         lines.reconcile(b.lines(), (l, node) -> {
             Row row = built.get(node);
             rows.put(l.id(), row);
             show(b, l, row, ++n[0], behind, dragging, shapes, functions);
         });
-        built.entrySet().removeIf(e -> !rows.containsValue(e.getValue()) && e.getKey().layout() == NodeLayout.ABSENT);
         makes.forEach((m, button) -> button.enabled(b.reading().drawn().stream().filter(d -> !d.startsWith("#")).count() >= m.takes));
         undo.enabled(b.undo().past() > 0);
         redo.enabled(b.undo().next() > 0);
@@ -343,7 +406,8 @@ final class Ui {
         row.number.text("" + n);
         if (!behind && !l.text().equals(row.text)) {
             row.text = l.text();
-            row.field.text(l.text());
+            int caret = changed(row.field.text(), l.text());
+            row.field.text(l.text()).caret(caret);
             row.field.history().clear();
         }
         row.field.setSpans(spans(row.field.text(), b.reading().kinds().get(l.id()), shapes, functions));
@@ -366,6 +430,20 @@ final class Ui {
                 slider.show(s.part());
             }
         });
+    }
+
+    /** Where in {@code now} what is different from {@code was} ends: where the person's eyes are. */
+    static int changed(String was, String now) {
+        int most = Math.min(was.length(), now.length());
+        int before = 0;
+        while (before < most && was.charAt(before) == now.charAt(before)) {
+            before++;
+        }
+        int after = 0;
+        while (after < most - before && was.charAt(was.length() - 1 - after) == now.charAt(now.length() - 1 - after)) {
+            after++;
+        }
+        return now.length() - after;
     }
 
     /** What each name does, by its colour. */

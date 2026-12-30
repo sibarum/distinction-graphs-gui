@@ -1,0 +1,29 @@
+# The panels on either side of the picture: dragged, and giving way in a window too narrow for them. Run as draw.txt says.
+# The small drag after each resize is for time: a settle alone can come before the window has its new size.
+await status.drawn Drawn: s
+settle
+get lines
+get tools
+drag 608,500 by -150px,0
+drag 1175,600 by -120px,0
+settle
+get lines
+get tools
+shot target/shots/panels-1-dragged.png
+drag 458,500 by 900px,0
+settle
+get lines
+get tools
+shot target/shots/panels-2-widest.png
+resize 1190x800
+drag picture by 1px,0
+settle
+get lines
+get tools
+shot target/shots/panels-3-narrow.png
+resize 1440x900
+drag picture by 1px,0
+settle
+get lines
+get tools
+shot target/shots/panels-4-back.png

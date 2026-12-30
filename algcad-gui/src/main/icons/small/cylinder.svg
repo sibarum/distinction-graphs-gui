@@ -1,0 +1,11 @@
+<svg color="#e9ecf2" width="16" height="16" viewBox="0 0 16 16" xmlns="http://www.w3.org/2000/svg">
+<defs>
+<mask id="alg16cylinderm" maskUnits="userSpaceOnUse" x="0" y="0" width="16" height="16">
+<rect width="16" height="16" fill="#000"/>
+<path d="M2.75 5 V11.750 A5.25 2.75 0 0 0 13.250 11.750 V5 Z" fill="#fff"/><ellipse cx="8" cy="4.4" rx="6.4" ry="3.9" fill="#000"/><ellipse cx="8" cy="4" rx="5.25" ry="2.75" fill="#fff"/>
+</mask>
+</defs>
+<g mask="url(#alg16cylinderm)">
+<rect width="16" height="16" fill="currentColor"/>
+</g>
+</svg>

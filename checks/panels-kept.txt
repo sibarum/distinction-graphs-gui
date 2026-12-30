@@ -1,0 +1,6 @@
+# After panels.txt, in the same home: the panels are as wide as that left them.
+await status.drawn Drawn: s
+settle
+get lines
+get tools
+shot target/shots/panels-5-kept.png

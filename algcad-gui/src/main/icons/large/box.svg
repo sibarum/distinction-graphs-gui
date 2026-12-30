@@ -1,0 +1,11 @@
+<svg color="#e9ecf2" width="64" height="64" viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg">
+<defs>
+<mask id="alg64boxm" maskUnits="userSpaceOnUse" x="0" y="0" width="64" height="64">
+<rect width="64" height="64" fill="#000"/>
+<path d="M32 6 L54.5 18.500 V45.500 L32 58 L9.500 45.500 V18.500 Z" fill="#fff" stroke="#fff" stroke-width="3" stroke-linejoin="round"/><path d="M7 17 L32 31 L57 17 M32 31 V61" fill="none" stroke="#000" stroke-width="3.6" stroke-linecap="butt" stroke-linejoin="round"/>
+</mask>
+</defs>
+<g mask="url(#alg64boxm)">
+<rect width="64" height="64" fill="currentColor"/>
+</g>
+</svg>

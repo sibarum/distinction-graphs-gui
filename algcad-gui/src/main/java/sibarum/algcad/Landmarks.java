@@ -18,11 +18,20 @@ final class Landmarks {
     static final String SHEET_NEW = SHEET + "new";
     static final String SHEET_BRING_BACK = SHEET + "bring-back";
     static final String SHEET_ADD = SHEET + "add";
+    /** The File menu, which the title bar puts after its own word: {@code titlebar-menu.file}. */
+    static final String FILE = "file";
     /** What the drawing is called, over its lines. */
     static final String NAME = "name";
     /** The button that takes a line away, and the line's id. */
     static final String REMOVE = "remove.";
     static final String PICTURE = "picture";
+    /** The panels on either side of it. */
+    /** What drags one of them: {@code panel.left}, {@code panel.right}. Its width is kept under this name. */
+    static final String PANEL = "panel.";
+    static final String PANEL_LEFT = PANEL + "left";
+    static final String PANEL_RIGHT = PANEL + "right";
+    static final String LINES = "lines";
+    static final String TOOLS = "tools";
     /** What plays a particle: its buttons, a slider for the time, and the time in words. */
     static final String PLAYER = "player";
     static final String TIME = "time";

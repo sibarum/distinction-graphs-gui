@@ -189,6 +189,8 @@ groups the button with other Java programs, and pinning it pins Java. The native
 - **A line that cannot be read** says why beneath it. The others go on, and the last picture stays while a shape is half typed.
 - **Drag a number**: the line you are on has a slider for each number in it.
 - **Turn the picture** by dragging it, and use the wheel to go nearer. **Fit** goes back.
+- **Drag the bar beside a panel** to make it wider or narrower. The picture always keeps a quarter of the width. The next run opens with
+  them as they were.
 - **Combine** takes the last two shapes drawn, and **Transform** the one on your line, or else the last. Each writes a line.
 - **`…`** in a field or a particle's rule is what the other lines about it come to, so each `+ …` line adds its part. A line without it gives
   all of it, and then there can be no other.
@@ -198,6 +200,9 @@ groups the button with other Java programs, and pinning it pins Java. The native
 
 - **Add a line** puts one under the last, and the **bin** at the end of a line takes that line away.
 - **New** begins another drawing. While that one is empty, **Bring back** returns to the one before, as Undo does.
+- **File**, in the title bar, has **New**, **Open…**, **Save** and **Save as…**. A file is the drawing's lines as text, so those in
+  `docs/gallery` open too. Save asks where the first time, and again in the next run. Opening is one step to undo, and each drawing is
+  saved in its own file. Where the picture is seen from is not saved.
 
 The drawing is kept as you go, as its own text, in `~/.algcad/drawing.txt`. The one before it is in `previous.txt` beside it, so it can
 be brought back in a later run too. There is only the one: the next **New** writes over it, unless what it puts away is empty.
@@ -207,6 +212,8 @@ be brought back in a later run too. There is only the one: the next **New** writ
 | Enter | a new line |
 | Up / Down | the line above or below |
 | Ctrl+D | remove the line |
+| Ctrl+N / Ctrl+O | new / open |
+| Ctrl+S / Ctrl+Shift+S | save / save as |
 | Ctrl+Z / Ctrl+Y | undo / redo: typing on one line, or one drag, is one step |
 | Ctrl+F | fit |
 | Ctrl+Space | play / pause |
@@ -232,9 +239,9 @@ the person does is a **flow**. Read these in this order.
 | `lang/Turnable.java`, `lang/Signs.java` | a number that can be turned; what is typed for a sign. |
 | `lang/Motion.java`, `lang/Track.java`, `lang/Open.java` | a particle's start and what pulls it; where it is at every moment, worked out ahead; and the `…` in a line. |
 | `Drafter.java` | **the controller**: the lines, which one the person is on, and the past, as declared steps on one immutable state. |
-| `Board.java`, `DraftMessages.java`, `MotionMessages.java` | what the view shows; what is asked of the drafter and the jobs. |
+| `Board.java`, `DraftMessages.java`, `FileMessages.java`, `MotionMessages.java`, `PanelMessages.java` | what the view shows; what is asked of the drafter and the jobs. |
 | `Making.java` | what each button writes. |
-| `Study.java`, `Measures.java`, `Follows.java`, `Recalls.java`, `Keeps.java` | the jobs: reading the lines, measuring what they say, following what moves, and reading and writing the file. |
+| `Study.java`, `Measures.java`, `Follows.java`, `Recalls.java`, `Keeps.java`, `Fetches.java`, `Writes.java`, `Widths.java` | the jobs: reading the lines, measuring what they say, following what moves, reading and writing what is kept, and the files the person chooses, and keeping how wide the panels are. |
 | `Core.java` | the list of this module's component and jobs. A new one goes on it, or nothing builds it. |
 
 **`algcad-gui`, the view and the framework integration.**

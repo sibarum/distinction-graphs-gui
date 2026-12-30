@@ -1,22 +1,29 @@
 package sibarum.algcad;
 
+import dev.vexelray.framework.core.PickFile;
+import dev.vexelray.framework.core.Picked;
 import dev.vexelray.framework.core.WindowOpened;
+import dev.vexelray.framework.shell.Dialogs;
 import dev.vexelray.framework.shell.Frames;
 import dev.vexelray.framework.shell.Heard;
 import dev.vexelray.framework.shell.Shell;
 import dev.vexelray.framework.shell.VexelApplication;
 import dev.vexelray.gui.core.Cuts;
+import dev.vexelray.gui.core.layout.NodeLayout;
 import dev.vexelray.gui.core.layout.Rect;
 import dev.vexelray.gui.core.spi.Seams;
 import dev.vexelray.gui.widget.Button;
+import dev.vexelray.gui.widget.Modal;
 import dev.vexelray.gui.widget.Slider;
 import dev.vexelray.gui.widget.TextField;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import sibarum.atchung.Sender;
 import sibarum.algcad.core.Board;
 import sibarum.algcad.core.Making;
+import sibarum.algcad.core.Widths;
 import sibarum.tactroller.api.InputEvent;
 import sibarum.tactroller.api.MouseButton;
 
@@ -25,6 +32,7 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.Predicate;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -264,17 +272,192 @@ class ViewTest {
         String was = lines(newest());
         press(Landmarks.SHEET_NEW);
         frames.until("both kept", () -> kept("previous.txt").equals(was) && kept().isEmpty());
-        assertEquals(List.of(), cuts.found());
-        cuts.close();
-        shell.disposer().close();
-        shell = VexelApplication.tree(wiring = new AlgCadAppWiring(), new String[0]);
-        frames = VexelApplication.frames(shell);
-        boards = frames.hear(Board.TOPIC);
-        cuts = Cuts.watch(shell.gui());
-        shell.bus().publish(WindowOpened.TOPIC, new WindowOpened("main"));
+        again();
         until("the old one offered", b -> b.blank() && "hollow ball".equals(b.previous()));
         press(Landmarks.SHEET_BRING_BACK);
         until("it back", x -> lines(x).equals(was));
+    }
+
+    /** Its old field has gone by then, and the new one answers to the same name. */
+    @Test
+    void aLineComesBackLongAfterItWent() {
+        String was = lines(newest());
+        int line = newest().lines().get(2).id();
+        for (int i = 0; i < 2; i++) {
+            TextField field = wiring.ui().field(line);
+            press(Landmarks.REMOVE + line);
+            until("it gone", b -> b.lines().size() == 7);
+            frames.until("off the screen", () -> field.node().layout() == NodeLayout.ABSENT);
+            ask(Intent.Command.UNDO);
+            until("it back", b -> lines(b).equals(was));
+            frames.until("in a field", () -> wiring.ui().field(line) != null && wiring.ui().field(line) != field);
+        }
+    }
+
+    /** The caret is where the change is, and redoing goes back to its line from wherever the person went since. */
+    @Test
+    void undoneAndRedoneWhereTheChangeIs() {
+        int line = newest().lines().get(3).id();
+        int last = newest().lines().getLast().id();
+        shell.bus().publish(LineMessages.Focused.TOPIC, new LineMessages.Focused(line));
+        until("that line", b -> b.current() == line);
+        TextField field = wiring.ui().field(line);
+        String was = field.text();
+        field.text("b" + was).caret(1);
+        until("it typed", b -> text(b).equals("b" + was));
+        shell.bus().publish(LineMessages.Focused.TOPIC, new LineMessages.Focused(last));
+        until("the last line", b -> b.current() == last);
+        ask(Intent.Command.UNDO);
+        until("that line again", b -> b.current() == line && text(b).equals(was));
+        frames.until("undone in its field", () -> field.text().equals(was));
+        assertEquals(0, field.caret());
+        // The window's own history is what the keys ask, and holds the way forward only by then.
+        ask(Intent.Command.REDO);
+        until("redone, and there", b -> b.current() == line && text(b).equals("b" + was));
+        frames.until("in its field", () -> field.text().equals("b" + was));
+        assertEquals(1, field.caret());
+    }
+
+    /** What could not be kept is kept at the next step, though that changes nothing. */
+    @Test
+    void whatCouldNotBeKeptIsTriedAgain() throws Exception {
+        press("make.ball");
+        frames.until("it kept", () -> kept().equals(lines(newest())) && newest().lines().size() == 9);
+        Path file;
+        try (var files = Files.walk(home)) {
+            file = files.filter(p -> p.endsWith("drawing.txt")).findFirst().orElseThrow();
+        }
+        Path way = Files.createDirectory(file.resolveSibling("drawing.txt.new"));
+        press("make.box");
+        until("why not", b -> b.message().startsWith("Could not save"));
+        Files.delete(way);
+        shell.bus().publish(LineMessages.Focused.TOPIC, new LineMessages.Focused(newest().lines().getFirst().id()));
+        frames.until("it kept after all", () -> kept().equals(lines(newest())));
+        until("nothing to say", b -> b.message().isEmpty());
+    }
+
+    private void ask(Intent.Command c) {
+        shell.bus().publish(Intent.INTENTS, new Intent(c));
+    }
+
+    /** What the system's pickers were asked for, and who to answer. None is ever shown in a test. */
+    private final List<PickFile> asked = new CopyOnWriteArrayList<>();
+    private volatile Sender<Picked> answer;
+
+    private void pickers() {
+        shell.dialogs(new Dialogs() {
+            @Override
+            public void ask(Modal modal) {
+                throw new AssertionError(modal.title());
+            }
+
+            @Override
+            public void pick(PickFile request, Sender<Picked> to) {
+                answer = to;
+                asked.add(request);
+            }
+        });
+    }
+
+    private PickFile picker(Intent.Command c, int which) {
+        ask(c);
+        frames.until("a picker", () -> asked.size() == which);
+        return asked.getLast();
+    }
+
+    private void pick(Path file) {
+        answer.send(new Picked(asked.getLast().id(), file == null ? "" : file.toString()));
+    }
+
+    private static String read(Path file) {
+        try {
+            return Files.exists(file) ? Files.readString(file) : "none";
+        } catch (java.io.IOException e) {
+            return "";
+        }
+    }
+
+    /** Asked where once, and then written there; Save as asks again, and the drawing goes on in the new file. */
+    @Test
+    void aDrawingIsSavedWhereItWasSaidToBe() {
+        pickers();
+        Path one = home.resolve("one.txt");
+        Path two = home.resolve("two.txt");
+        String first = lines(newest());
+        PickFile p = picker(Intent.Command.SAVE, 1);
+        assertEquals(PickFile.Kind.SAVE, p.kind());
+        assertEquals("hollow ball.txt", p.name());
+        press("make.ball");   // while the picker is up: not in what was asked to be saved
+        until("a ball", b -> b.lines().size() == 9);
+        pick(one);
+        until("saved", b -> b.message().equals("Saved one.txt"));
+        assertEquals(first + "\n", read(one));
+        String second = lines(newest());
+        ask(Intent.Command.SAVE);
+        frames.until("saved with no asking", () -> read(one).equals(second + "\n"));
+        assertEquals(1, asked.size());
+        ask(Intent.Command.UNDO);   // to before it had a file, and it is the same drawing still
+        until("undone", b -> lines(b).equals(first));
+        ask(Intent.Command.SAVE);
+        frames.until("saved there all the same", () -> read(one).equals(first + "\n"));
+        assertEquals("one.txt", picker(Intent.Command.SAVE_AS, 2).name());
+        pick(two);
+        until("saved as", b -> b.message().equals("Saved two.txt"));
+        press("make.box");
+        until("a box", b -> b.lines().size() == 9);
+        ask(Intent.Command.SAVE);
+        frames.until("saved in the second", () -> read(two).equals(lines(newest()) + "\n"));
+        assertEquals(first + "\n", read(one), "and the first as it was left");
+    }
+
+    /** Opened, it is one undo from the drawing before it, and each is saved in its own file. */
+    @Test
+    void aDrawingIsOpenedAndUndone() throws Exception {
+        pickers();
+        String was = lines(newest());
+        Path mine = home.resolve("mine.txt");
+        picker(Intent.Command.SAVE, 1);
+        pick(mine);
+        until("saved", b -> b.message().equals("Saved mine.txt"));
+        Path other = Files.writeString(home.resolve("other.txt"), "# other\nb: x² + y² + z² ≤ 1\n");
+        assertEquals(PickFile.Kind.OPEN, picker(Intent.Command.OPEN, 2).kind());
+        pick(other);
+        until("opened", b -> lines(b).equals("# other\nb: x² + y² + z² ≤ 1") && b.reading().drawn().equals(List.of("b")));
+        assertEquals("other", newest().name());
+        ask(Intent.Command.UNDO);
+        until("the one before", b -> lines(b).equals(was));
+        press("make.ball");
+        until("a ball", b -> b.lines().size() == 9);
+        ask(Intent.Command.SAVE);
+        frames.until("saved in its own file", () -> read(mine).equals(lines(newest()) + "\n"));
+        assertEquals("# other\nb: x² + y² + z² ≤ 1\n", read(other), "and not over the other");
+        ask(Intent.Command.NEW);
+        until("nothing", Board::blank);
+        picker(Intent.Command.SAVE, 3);
+        assertEquals("untitled.txt", asked.getLast().name(), "a new one has no file");
+        pick(null);
+        picker(Intent.Command.OPEN, 4);
+        pick(home.resolve("none.txt"));
+        until("why not", b -> b.message().startsWith("Could not open"));
+        assertTrue(newest().blank(), "and nothing is opened");
+    }
+
+    /** One picker at a time, and the answer to somebody else's is not ours. */
+    @Test
+    void aSecondPickerIsNotAskedFor() {
+        pickers();
+        String was = lines(newest());
+        picker(Intent.Command.OPEN, 1);
+        ask(Intent.Command.OPEN);
+        ask(Intent.Command.SAVE);
+        shell.bus().publish(Picked.TOPIC, new Picked(7, home.toString()));
+        press("make.ball");
+        until("a ball", b -> b.lines().size() == 9);
+        assertEquals(1, asked.size());
+        pick(null);
+        ask(Intent.Command.UNDO);
+        until("as it was", b -> lines(b).equals(was));
+        picker(Intent.Command.OPEN, 2);
     }
 
     private static String lines(Board b) {
@@ -318,6 +501,73 @@ class ViewTest {
 
     private boolean keyboard(int line) {
         return Seams.of(shell.gui()).focusState().nodeId() == wiring.ui().field(line).node().id();
+    }
+
+    /** Each divider is dragged: its panel changes, the other does not, and the picture always keeps a share. */
+    @Test
+    void thePanelsAreDraggedWiderAndNarrower() {
+        frames.until("the picture", () -> pictureAt().w() > 100);
+        Rect was = pictureAt();
+        drag(Math.round(was.x()) - 2, -80);
+        frames.until("the lines narrower", () -> Math.abs(pictureAt().x() - (was.x() - 80)) < 2);
+        assertEquals(was.x() + was.w(), pictureAt().x() + pictureAt().w(), 1, "the right panel stays");
+        drag(Math.round(was.x() + was.w()) + 2, -60);
+        frames.until("the right panel wider", () -> Math.abs(pictureAt().w() - (was.w() + 20)) < 2);
+        drag(Math.round(pictureAt().x()) - 2, 5000);
+        for (int i = 0; i < 20; i++) {
+            frames.step();
+        }
+        assertTrue(pictureAt().w() > 200, "the picture keeps a share, and has " + pictureAt().w());
+        assertEquals(was.x() + was.w() - 60, pictureAt().x() + pictureAt().w(), 2, "and the right panel its width");
+    }
+
+    /** The next run opens with the panels as wide as they were left. */
+    @Test
+    void thePanelsAreAsWideNextTime() throws Exception {
+        frames.until("the picture", () -> pictureAt().w() > 100);
+        Rect was = pictureAt();
+        drag(Math.round(was.x()) - 2, -80);
+        drag(Math.round(was.x() + was.w()) + 2, -60);
+        frames.until("both dragged", () -> Math.abs(pictureAt().x() - (was.x() - 80)) < 1 && Math.abs(pictureAt().w() - (was.w() + 20)) < 1);
+        // Asked of the settings, and not of their file: one being read cannot be written over in Windows. That the job writes it
+        // is WidthsTest's; saving here waits for a job that is at it.
+        frames.until("both kept", () -> Widths.of(shell.settings(), Landmarks.PANEL_LEFT) > 0
+                && Widths.of(shell.settings(), Landmarks.PANEL_RIGHT) > 0);
+        shell.settings().save();
+        again();
+        frames.until("the picture again", () -> pictureAt().w() > 100);
+        assertEquals(was.x() - 80, pictureAt().x(), 1);
+        assertEquals(was.w() + 20, pictureAt().w(), 1);
+    }
+
+    /** Another run of the application, in the same home. */
+    private void again() throws Exception {
+        assertEquals(List.of(), cuts.found());
+        cuts.close();
+        shell.disposer().close();
+        shell = VexelApplication.tree(wiring = new AlgCadAppWiring(), new String[0]);
+        frames = VexelApplication.frames(shell);
+        boards = frames.hear(Board.TOPIC);
+        cuts = Cuts.watch(shell.gui());
+        shell.bus().publish(WindowOpened.TOPIC, new WindowOpened("main"));
+    }
+
+    private Rect pictureAt() {
+        return wiring.ui().picture().layout().rect();
+    }
+
+    private void drag(int x, int by) {
+        int y = Math.round(pictureAt().y() + pictureAt().h() / 2);
+        shell.bus().publish(shell.gui().input(), new InputEvent.PointerMoved(x, y, 0, 0, System.nanoTime()));
+        frames.step();
+        shell.bus().publish(shell.gui().input(), new InputEvent.ButtonPressed(MouseButton.LEFT, x, y, System.nanoTime()));
+        frames.step();
+        for (int i = 1; i <= 4; i++) {
+            shell.bus().publish(shell.gui().input(), new InputEvent.PointerMoved(x + by * i / 4, y, by / 4, 0, System.nanoTime()));
+            frames.step();
+        }
+        shell.bus().publish(shell.gui().input(), new InputEvent.ButtonReleased(MouseButton.LEFT, x + by, y, System.nanoTime()));
+        frames.step();
     }
 
     private void click(int line) {
