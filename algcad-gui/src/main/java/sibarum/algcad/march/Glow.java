@@ -102,11 +102,26 @@ public final class Glow {
         }
 
         Expr seen = let(s, "seen", Ir.sub(Ir.v3(1, 1, 1), Expr.MathCall.exp(Ir.neg(read(light)))));
-        s.add(new Statement.InterfaceWrite(color, Ir.v4(Ir.x(seen), Ir.y(seen), Ir.z(seen), Ir.f(1))));
+        Expr shown = let(s, "shown", Ir.add(seen, scatter(s, at)));
+        s.add(new Statement.InterfaceWrite(color, Ir.v4(Ir.x(shown), Ir.y(shown), Ir.z(shown), Ir.f(1))));
         s.add(new Statement.ReturnVoid());
         Function main = new Function("main", new Type.FunctionType(Type.VOID, List.of()), new Region(s));
         CoreModule module = new CoreModule().addFunction(field).addEntryPoint(EntryPoint.of(main, ShaderStage.FRAGMENT));
         return ComposedShader.lower(ShaderStage.FRAGMENT, module, Fullscreen.ENTRY_POINT).spirv();
+    }
+
+    /**
+     * Up to half a step of the screen's 256 either way, another for each pixel and colour, and always the same there. A colour
+     * between two steps is then a mixture of both, and not a ring of the nearer one, which is plain to see where a glow fades into
+     * the dark. Half a step at most, so that black stays black.
+     */
+    private static Expr scatter(List<Statement> s, Expr at) {
+        Expr[] by = new Expr[3];
+        for (int i = 0; i < 3; i++) {
+            Expr mixed = Ir.dot(at, Ir.v2(1271.17 + 311.7 * i, 3117.31 - 183.3 * i));
+            by[i] = Ir.sub(Expr.MathCall.fract(Ir.mul(Expr.MathCall.sin(mixed), Ir.f(43758.5453))), Ir.f(.5));
+        }
+        return let(s, "scatter", Ir.scale(Ir.v3(by[0], by[1], by[2]), Ir.f(.998 / 255)));
     }
 
     /** Light from all along the ray, more of it near a wall. */

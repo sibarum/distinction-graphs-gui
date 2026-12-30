@@ -48,7 +48,8 @@ final class Surface {
     private static final int STEPS = 400;
     private static final int IDLE = 40;
     private static final int HALVINGS = 8;
-    private static final int SHADOW = 64;
+    private static final int SHADOW = 80;
+    private static final int THIRDS = 9;
     /** What a line is wide, for each unit of distance from the eye: about a pixel and a half in a window of the usual size. */
     private static final double LINE = .0022;
 
@@ -172,21 +173,44 @@ final class Surface {
         Expr lit = let(s, "lit", Ir.max(Ir.dot(n, sun), Ir.f(0)));
         LocalVar clear = new LocalVar("clear", Ir.F32);
         LocalVar far = new LocalVar("sunward", Ir.F32);
+        LocalVar low = new LocalVar("low", Ir.F32);
+        LocalVar high = new LocalVar("high", Ir.F32);
+        LocalVar went = new LocalVar("went", Ir.F32);
         LocalVar k = new LocalVar("k", Ir.I32);
         s.add(new Statement.DeclareVar(clear, Ir.f(1)));
         s.add(new Statement.DeclareVar(far, r.part(.02)));
+        s.add(new Statement.DeclareVar(low, read(far)));
+        s.add(new Statement.DeclareVar(high, read(far)));
+        s.add(new Statement.DeclareVar(went, Ir.f(0)));
         s.add(new Statement.DeclareVar(k, Ir.i(0)));
         Expr from = let(s, "from", Ir.add(p, Ir.scale(n, r.part(.006))));
         List<Statement> step = new ArrayList<>();
         Expr d = let(step, "gap", Ir.mul(r.distance(Ir.add(from, Ir.scale(sun, read(far)))), f.sign()));
-        step.add(new Statement.Assign(clear, Ir.min(read(clear), Ir.clamp(Ir.div(Ir.mul(d, Ir.f(10)), read(far)), Ir.f(0), Ir.f(1)))));
-        step.add(new Statement.Assign(far, Ir.add(read(far), Ir.clamp(Ir.mul(Ir.abs(d), Ir.f(.8)), r.part(.01), r.part(.06)))));
+        Expr seen = let(step, "open", Ir.div(d, read(far)));
+        Expr next = let(step, "next", Ir.clamp(Ir.mul(Ir.abs(d), Ir.f(.7)), r.part(.008), r.part(.06)));
+        step.add(new Statement.If(Ir.lt(seen, read(clear)), Region.of(new Statement.Assign(clear, seen),
+                new Statement.Assign(low, Ir.sub(read(far), read(went))), new Statement.Assign(high, Ir.add(read(far), next))), Region.of()));
+        step.add(new Statement.Assign(went, next));
+        step.add(new Statement.Assign(far, Ir.add(read(far), next)));
         step.add(next(k));
+        // Of the points alone the nearest is now one and now another, and a shadow's edge has ripples: so it is looked for between
+        // those beside it, a third of the way less each time.
+        List<Statement> third = new ArrayList<>();
+        Expr part = let(third, "third", Ir.div(Ir.sub(read(high), read(low)), Ir.f(3)));
+        Expr one = let(third, "one", Ir.add(read(low), part));
+        Expr two = let(third, "two", Ir.sub(read(high), part));
+        Expr atOne = let(third, "atOne", Ir.div(Ir.mul(r.distance(Ir.add(from, Ir.scale(sun, one))), f.sign()), one));
+        Expr atTwo = let(third, "atTwo", Ir.div(Ir.mul(r.distance(Ir.add(from, Ir.scale(sun, two))), f.sign()), two));
+        third.add(new Statement.Assign(clear, Ir.min(read(clear), Ir.min(atOne, atTwo))));
+        third.add(new Statement.If(Ir.lt(atOne, atTwo), Region.of(new Statement.Assign(high, two)), Region.of(new Statement.Assign(low, one))));
+        third.add(next(k));
         // None on a cut, which has the shape itself on its far side.
         s.add(new Statement.If(and(Ir.lt(Ir.f(0), lit), Ir.lt(read(f.cap()), Ir.f(.5))), Region.of(new Statement.While(and(
                 new Expr.Binary(BinaryOp.LESS_THAN, read(k), Ir.i(SHADOW)), and(Ir.lt(read(far), r.part(2.4)),
-                        Ir.lt(Ir.f(.01), read(clear)))), new Region(step))), Region.of()));
-        Expr direct = let(s, "direct", Ir.mul(lit, read(clear)));
+                        Ir.lt(Ir.f(0), read(clear)))), new Region(step)), new Statement.Assign(k, Ir.i(0)),
+                new Statement.While(and(new Expr.Binary(BinaryOp.LESS_THAN, read(k), Ir.i(THIRDS)), Ir.lt(Ir.f(0), read(clear))),
+                        new Region(third))), Region.of()));
+        Expr direct = let(s, "direct", Ir.mul(lit, Expr.MathCall.smoothstep(Ir.f(0), Ir.f(.1), read(clear))));
         Expr half = Expr.MathCall.normalize(Ir.sub(sun, r.ray()));
         Expr shine = Expr.MathCall.pow(Ir.max(Ir.dot(n, half), Ir.f(1e-4)), Ir.f(48));
         Expr around = Ir.add(Ir.f(.08), Ir.mul(facing, Ir.f(.24)));
