@@ -9,7 +9,10 @@ import dev.vexelray.runtime.api.Flow;
 import dev.vexelray.runtime.api.Flows;
 import dev.vexelray.runtime.api.Retrigger;
 import sibarum.algcad.Intent.Command;
+import sibarum.algcad.LineMessages.Carried;
+import sibarum.algcad.LineMessages.Dropped;
 import sibarum.algcad.LineMessages.Focused;
+import sibarum.algcad.LineMessages.Nudged;
 import sibarum.algcad.LineMessages.Stepped;
 import sibarum.algcad.PlayMessages.PlayTick;
 import sibarum.algcad.core.Board;
@@ -34,6 +37,8 @@ import sibarum.algcad.core.Drafter.State;
 import sibarum.algcad.core.FileMessages.OpenFile;
 import sibarum.algcad.core.FileMessages.SaveFile;
 import sibarum.algcad.core.Making;
+import sibarum.algcad.core.MoveMessages.Nudge;
+import sibarum.algcad.core.MoveMessages.Place;
 import sibarum.algcad.core.Recalls;
 import sibarum.algcad.march.Shade;
 import sibarum.algcad.march.Shaded;
@@ -110,6 +115,30 @@ final class DrawingFlows {
         return Flow.on(Stepped.class)
                 .then(Stepped.class, Flow.decide(DrawingFlows::step))
                 .then(Step.class, Flow.step(State.class, Drafter::step))
+                .retrigger(Retrigger.MANY);
+    }
+
+    /** <b>Alt and up or down</b>, in a line: the line goes there. */
+    static Flow nudging() {
+        return Flow.on(Nudged.class)
+                .then(Nudged.class, Flow.decide(DrawingFlows::nudge))
+                .then(Nudge.class, Flow.step(State.class, Drafter::nudge))
+                .retrigger(Retrigger.MANY);
+    }
+
+    /** <b>A line is dragged</b> past another. */
+    static Flow carrying() {
+        return Flow.on(Carried.class)
+                .then(Carried.class, Flow.decide(DrawingFlows::place))
+                .then(Place.class, Flow.step(State.class, Drafter::place))
+                .retrigger(Retrigger.MANY);
+    }
+
+    /** <b>And let go of.</b> */
+    static Flow dropping() {
+        return Flow.on(Dropped.class)
+                .then(Dropped.class, Flow.decide(DrawingFlows::drop))
+                .then(LetGo.class, Flow.step(State.class, Drafter::letGo))
                 .retrigger(Retrigger.MANY);
     }
 
@@ -246,6 +275,18 @@ final class DrawingFlows {
 
     static Step step(Stepped s) {
         return new Step(s.line(), s.by());
+    }
+
+    static Nudge nudge(Nudged n) {
+        return new Nudge(n.line(), n.by());
+    }
+
+    static Place place(Carried c) {
+        return new Place(c.line(), c.before());
+    }
+
+    static LetGo drop(Dropped d) {
+        return new LetGo();
     }
 
     static Turn turn(View view, Slider.Changed c) {

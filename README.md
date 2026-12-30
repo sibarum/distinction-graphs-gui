@@ -199,6 +199,8 @@ groups the button with other Java programs, and pinning it pins Java. The native
 - **Signs**: type `\grad` ∇, `...` …, `\in` ∈, `\R` ℝ, `\cap` ∩, `\cup` ∪, `\cut` ∖, `\sqrt` √, `<=` ≤, `>=` ≥, `^2` ², `^3` ³.
 
 - **Add a line** puts one under the last, and the **bin** at the end of a line takes that line away.
+- **Drag a line by its number** to put it somewhere else: the others make room as it goes. The order changes nothing about what a name
+  means, but the first note is the drawing's name, and **Combine** takes the last two shapes.
 - **New** begins another drawing. While that one is empty, **Bring back** returns to the one before, as Undo does.
 - **File**, in the title bar, has **New**, **Open…**, **Save** and **Save as…**. A file is the drawing's lines as text, so those in
   `docs/gallery` open too. Save asks where the first time, and again in the next run. Opening is one step to undo, and each drawing is
@@ -211,10 +213,11 @@ be brought back in a later run too. There is only the one: the next **New** writ
 | --- | --- |
 | Enter | a new line |
 | Up / Down | the line above or below |
+| Alt+Up / Alt+Down | move the line up or down |
 | Ctrl+D | remove the line |
 | Ctrl+N / Ctrl+O | new / open |
 | Ctrl+S / Ctrl+Shift+S | save / save as |
-| Ctrl+Z / Ctrl+Y | undo / redo: typing on one line, or one drag, is one step |
+| Ctrl+Z / Ctrl+Y | undo / redo: typing on one line, or one drag of a number or a line, is one step |
 | Ctrl+F | fit |
 | Ctrl+Space | play / pause |
 | Ctrl+= / Ctrl+- / Ctrl+0 | zoom the window |

@@ -7,7 +7,10 @@ import dev.vexelray.gui.core.Node;
 import dev.vexelray.gui.core.NodeEvent;
 import dev.vexelray.gui.core.edit.History;
 import dev.vexelray.gui.core.input.ClaimScope;
+import dev.vexelray.gui.core.input.CursorShape;
+import dev.vexelray.gui.core.input.DragEvent;
 import dev.vexelray.gui.core.input.FocusCause;
+import dev.vexelray.gui.core.input.InteractionState;
 import dev.vexelray.gui.core.input.Menu;
 import dev.vexelray.gui.core.input.Shortcut;
 import dev.vexelray.gui.core.layout.LayoutEnums.AlignItems;
@@ -26,15 +29,20 @@ import dev.vexelray.gui.widget.StatusBar;
 import dev.vexelray.gui.widget.TextField;
 import dev.vexelray.gui.widget.TitleBar;
 import dev.vexelray.runtime.home.Settings;
+import sibarum.algcad.LineMessages.Carried;
+import sibarum.algcad.LineMessages.Dropped;
 import sibarum.algcad.LineMessages.Focused;
+import sibarum.algcad.LineMessages.Nudged;
 import sibarum.algcad.LineMessages.Stepped;
 import sibarum.algcad.core.Board;
 import sibarum.algcad.core.Making;
+import sibarum.algcad.core.MoveMessages.Place;
 import sibarum.algcad.core.Widths;
 import sibarum.algcad.core.lang.Line;
 import sibarum.algcad.core.lang.Reading;
 import sibarum.atchung.Sender;
 import sibarum.tactroller.api.Key;
+import sibarum.tactroller.api.Modifier;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -74,6 +82,17 @@ final class Ui {
     private record Slide(int line, int which, String text, float part) {
     }
 
+    /**
+     * A line being dragged by its number.
+     *
+     * @param others the lines it goes among, in their order, which nothing but this changes meanwhile
+     * @param from   how many of those were above it
+     * @param y      where the pointer took hold of it
+     * @param at     how many are above it now
+     */
+    private record Carry(int line, List<Integer> others, int from, float y, int at) {
+    }
+
     private final Gui gui;
     private final TitleBar titleBar;
     private final StatusBar status;
@@ -95,6 +114,13 @@ final class Ui {
     private boolean playable;
     private Sender<Focused> focused;
     private Sender<Stepped> stepped;
+    private Sender<Nudged> nudged;
+    private Sender<Carried> carried;
+    private Sender<Dropped> dropped;
+    /** The lines as last shown, in their order. */
+    private List<Integer> order = List.of();
+    /** The line being dragged, or null. */
+    private Carry carry;
     /** The line the drafter last said the person is on. */
     private int current = -1;
     /** The lines the person has gone to since, which it has yet to say. */
@@ -172,9 +198,12 @@ final class Ui {
                 .build());
     }
 
-    void says(Sender<Focused> focused, Sender<Stepped> stepped) {
+    void says(Sender<Focused> focused, Sender<Stepped> stepped, Sender<Nudged> nudged, Sender<Carried> carried, Sender<Dropped> dropped) {
         this.focused = focused;
         this.stepped = stepped;
+        this.nudged = nudged;
+        this.carried = carried;
+        this.dropped = dropped;
     }
 
     Node picture() {
@@ -208,6 +237,11 @@ final class Ui {
     TextField field(int line) {
         Row row = rows.get(line);
         return row == null ? null : row.field;
+    }
+
+    /** What a line is dragged by. */
+    Node number(int line) {
+        return rows.get(line).number;
     }
 
     /** The person typed this, so the field is not to be given it. */
@@ -301,15 +335,18 @@ final class Ui {
             // Only the person's own move. The drafter knows of one it asked for, and hearing of it after another click it would go
             // back, whose answer would undo that click, and so on without end.
             if (e.gained() && e.cause() != FocusCause.PROGRAM) {
-                if (l.id() != (went.isEmpty() ? current : went.getLast())) {
-                    went.add(l.id());
-                }
-                focused.send(new Focused(l.id()));
+                went(l.id());
             }
         });
         gui.claim(field.node(), Shortcut.of(Key.UP), ClaimScope.FOCUSED, stepped, new Stepped(l.id(), -1));
         gui.claim(field.node(), Shortcut.of(Key.DOWN), ClaimScope.FOCUSED, stepped, new Stepped(l.id(), 1));
-        Node number = gui.text("").textSize(SMALL).textColor(Role.FAINT).width(Length.rem(1.4f));
+        gui.claim(field.node(), Shortcut.of(Key.UP, Modifier.ALT), ClaimScope.FOCUSED, nudged, new Nudged(l.id(), -1));
+        gui.claim(field.node(), Shortcut.of(Key.DOWN, Modifier.ALT), ClaimScope.FOCUSED, nudged, new Nudged(l.id(), 1));
+        Node number = gui.text("").textSize(SMALL).textColor(Role.FAINT).width(Length.rem(1.4f)).padding(Length.rem(.4f), Length.ZERO);
+        gui.landmark(Landmarks.MOVE + l.id(), number);
+        gui.cursor(number, CursorShape.GRAB);
+        gui.hear(number, NodeEvent.STATE, state -> number.textColor(state == InteractionState.NORMAL ? Role.FAINT : Role.INK));
+        gui.hear(number, NodeEvent.DRAG, d -> carry(l.id(), d));
         IconButton remove = new IconButton(gui, Icon.TRASH, "Remove the line").name(Landmarks.REMOVE + l.id())
                 .size(Length.rem(1.8f), Length.rem(1)).ink(Role.FAINT);
         // Tab goes from line to line. The keys for this are Ctrl+D.
@@ -327,6 +364,75 @@ final class Ui {
                         .gap(Length.rem(.35f)).children(note, under));
         built.put(whole, row);
         return whole;
+    }
+
+    /** The person went to a line. */
+    private void went(int line) {
+        if (line != (went.isEmpty() ? current : went.getLast())) {
+            went.add(line);
+        }
+        focused.send(new Focused(line));
+    }
+
+    /** A line's number is dragged: the line goes where the pointer takes it, and the others make room. */
+    private void carry(int line, DragEvent d) {
+        switch (d.phase()) {
+            case START -> {
+                List<Integer> others = new ArrayList<>(order);
+                int from = others.indexOf(line);
+                if (from < 0) {
+                    return;   // on its way out
+                }
+                others.remove(from);
+                carry = new Carry(line, others, from, d.y(), from);
+                // The press took the keyboard from the line that had it, which keeps it, and its sliders, until this one is let
+                // go of: closing them would move the lines from under the pointer.
+                Row on = rows.get(went.isEmpty() ? current : went.getLast());
+                if (on != null) {
+                    gui.focus(on.field.node());
+                }
+            }
+            case MOVE -> {
+                if (carry == null) {
+                    return;
+                }
+                int to = slot(carry, d.y() - carry.y());
+                if (to != carry.at()) {
+                    carry = new Carry(line, carry.others(), carry.from(), carry.y(), to);
+                    carried.send(new Carried(line, to == carry.others().size() ? Place.LAST : carry.others().get(to)));
+                }
+            }
+            case END -> {
+                if (carry != null) {
+                    carry = null;
+                    dropped.send(new Dropped(line));
+                    if (rows.containsKey(line)) {
+                        gui.focus(rows.get(line).field.node());
+                        went(line);
+                    }
+                }
+            }
+        }
+    }
+
+    /**
+     * How many of the others are above a line {@code by} pixels from where it was taken hold of: the place nearest to there.
+     * It goes by how high they are and never by where, since they are drawn sliding out of the way, and would be chased.
+     */
+    private int slot(Carry c, float by) {
+        int step = by < 0 ? -1 : 1;
+        int at = c.from();
+        float past = 0;
+        while (step < 0 ? at > 0 : at < c.others().size()) {
+            Node next = lines.node(c.others().get(step < 0 ? at - 1 : at));
+            float high = next == null ? 0 : next.layout().rect().h();
+            if (Math.abs(by) < past + high / 2) {
+                break;
+            }
+            past += high;
+            at += step;
+        }
+        return at;
     }
 
     private Node slide(Row row, Slide s) {
@@ -369,6 +475,7 @@ final class Ui {
             }
             return left;
         });
+        order = b.lines().stream().map(Line::id).toList();
         int[] n = {0};
         lines.reconcile(b.lines(), (l, node) -> {
             Row row = built.get(node);

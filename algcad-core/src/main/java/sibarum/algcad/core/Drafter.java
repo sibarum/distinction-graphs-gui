@@ -33,6 +33,8 @@ import sibarum.algcad.core.FileMessages.Write;
 import sibarum.algcad.core.FileMessages.Written;
 import sibarum.algcad.core.MotionMessages.Follow;
 import sibarum.algcad.core.MotionMessages.Followed;
+import sibarum.algcad.core.MoveMessages.Nudge;
+import sibarum.algcad.core.MoveMessages.Place;
 import sibarum.algcad.core.lang.Extent;
 import sibarum.algcad.core.lang.Line;
 import sibarum.algcad.core.lang.Motion;
@@ -100,6 +102,17 @@ public final class Drafter {
 
         Sheet saying(int id, String text) {
             return new Sheet(lines.stream().map(l -> l.id() == id ? new Line(id, text) : l).toList(), current, drawing);
+        }
+
+        boolean has(int id) {
+            return lines.stream().anyMatch(l -> l.id() == id);
+        }
+
+        /** With line {@code id} the {@code to}-th of them, and the person where they were. */
+        Sheet moved(int id, int to) {
+            List<Line> all = new ArrayList<>(lines);
+            all.add(to, all.remove(on(id).index()));
+            return new Sheet(all, current, drawing);
         }
 
         Line line() {
@@ -382,6 +395,39 @@ public final class Drafter {
         return shown(measured(changed(s, new Sheet(left, on, here.drawing()), "")), out);
     }
 
+    /** A line goes up or down one place, which is a change by itself. */
+    public static State nudge(State s, Nudge n, Out out) {
+        State now = nudged(s, n);
+        return now == s ? s : shown(now, out);
+    }
+
+    static State nudged(State s, Nudge n) {
+        if (!s.sheet().has(n.line())) {
+            return s;
+        }
+        int to = s.sheet().on(n.line()).index() + n.by();
+        return to < 0 || to >= s.sheet().lines().size() ? s : measured(changed(s, s.sheet().moved(n.line(), to).on(n.line()), ""));
+    }
+
+    /** A line is dragged past another. Until it is let go of ({@link #letGo}), all of it is one change. The person goes to it
+     * only then: the sliders of the line they are on would close, and the lines move away from under the pointer. */
+    public static State place(State s, Place p, Out out) {
+        State now = placed(s, p);
+        return now == s ? s : shown(now, out);
+    }
+
+    static State placed(State s, Place p) {
+        Sheet here = s.sheet();
+        if (!here.has(p.line()) || p.before() != Place.LAST && !here.has(p.before())) {
+            return s;
+        }
+        int from = here.on(p.line()).index();
+        int before = p.before() == Place.LAST ? here.lines().size() : here.on(p.before()).index();
+        int to = before > from ? before - 1 : before;   // counted without the line itself
+        return p.before() == p.line() || to == from ? s
+                : measured(changed(s, here.moved(p.line(), to), "move " + p.line()));
+    }
+
     /** A button: its line is written after the one the person is on, or in its place when that is empty. */
     public static State make(State s, Make m, Out out) {
         List<String> drawn = s.reading().drawn().stream().filter(n -> !n.startsWith("#")).toList();
@@ -411,7 +457,7 @@ public final class Drafter {
                 : shown(changed(s, here.saying(t.line(), text), "turn " + t.line() + " " + t.which()), out);
     }
 
-    /** The next turn of the same number is another change. */
+    /** The next turn of the same number, or drag of the same line, is another change. */
     public static State letGo(State s, LetGo l, Out out) {
         return s.withRun("");
     }

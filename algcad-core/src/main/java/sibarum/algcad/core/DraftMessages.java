@@ -55,7 +55,7 @@ public final class DraftMessages {
     public record Turn(int line, int which, double part) {
     }
 
-    /** The person let go of a number. */
+    /** The person let go of a number, or of a line. */
     public record LetGo() {
     }
 

@@ -2,6 +2,7 @@
 
 - **A line longer than its field scrolls** instead of wrapping: `TextField` wraps only when it holds several lines (FN-17).
 - **Pasting several lines** puts them in one. Selecting across lines is not possible.
+- **A long list does not scroll while a line is dragged** to its edge, and Escape does not give the drag up: Ctrl+Z does, after it.
 - **At most 24 numbers** in what is drawn can be turned with no new shader. More work, but each turn makes one.
 - **A shape is looked for within 6 of the middle.** One further out is not found, and one that goes past it says so.
   `Program.over` would find one further out. What an endless shape is then cut off at has to be decided first.

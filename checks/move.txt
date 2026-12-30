@@ -1,0 +1,41 @@
+# Lines moved, by their keys and by dragging their numbers. A line's number is its place. Run as draw.txt says, in a home that is new.
+await status.drawn Drawn: s
+click line.5
+settle
+shot target/shots/move-1-before.png
+key ALT+UP
+await move.5 4
+key ALT+UP
+await move.5 3
+settle
+expect line.5 focused
+shot target/shots/move-2-keys.png
+key CTRL+Z
+await move.5 4
+key CTRL+Z
+await move.5 5
+settle
+# held half way: the others have made room, and nothing is let go of yet
+down move.7
+settle
+expect line.5 focused
+move line.3
+settle
+await move.7 3
+shot target/shots/move-3-held.png
+up
+settle
+expect line.7 focused
+await status.drawn Drawn: s
+shot target/shots/move-4-dropped.png
+# one to undo, however many lines it passed
+key CTRL+Z
+await move.7 7
+settle
+# a click on a number is a way to its line, and moves nothing
+click move.2
+settle
+expect line.2 focused
+await move.2 2
+shot target/shots/move-5-clicked.png
+frames worst 5

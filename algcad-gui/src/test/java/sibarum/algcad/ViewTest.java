@@ -25,6 +25,7 @@ import sibarum.algcad.core.Board;
 import sibarum.algcad.core.Making;
 import sibarum.algcad.core.Widths;
 import sibarum.tactroller.api.InputEvent;
+import sibarum.tactroller.api.Key;
 import sibarum.tactroller.api.MouseButton;
 
 import java.nio.file.Files;
@@ -36,6 +37,7 @@ import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.Predicate;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** The whole application, built headless by the generated wiring and driven by the messages a person's gestures send. */
@@ -568,6 +570,151 @@ class ViewTest {
         }
         shell.bus().publish(shell.gui().input(), new InputEvent.ButtonReleased(MouseButton.LEFT, x + by, y, System.nanoTime()));
         frames.step();
+    }
+
+    private static List<Integer> ids(Board b) {
+        return b.lines().stream().map(l -> l.id()).toList();
+    }
+
+    private static List<Integer> with(List<Integer> ids, int line, int to) {
+        List<Integer> all = new ArrayList<>(ids);
+        all.remove((Integer) line);
+        all.add(to, line);
+        return all;
+    }
+
+    /** With Alt held. */
+    private void key(Key key) {
+        shell.bus().publish(shell.gui().input(), new InputEvent.KeyPressed(Key.LEFT_ALT, System.nanoTime()));
+        shell.bus().publish(shell.gui().input(), new InputEvent.KeyPressed(key, System.nanoTime()));
+        shell.bus().publish(shell.gui().input(), new InputEvent.KeyReleased(key, System.nanoTime()));
+        shell.bus().publish(shell.gui().input(), new InputEvent.KeyReleased(Key.LEFT_ALT, System.nanoTime()));
+    }
+
+    private float top(int line) {
+        return wiring.ui().field(line).node().layout().rect().y();
+    }
+
+    private void open() {
+        List<Integer> ids = ids(newest());
+        frames.until("the lines to be open", () -> ids.stream().allMatch(id -> wiring.ui().field(id) != null
+                && wiring.ui().field(id).node().layout().visibleRect().h() > 30));
+    }
+
+    /** The keys move the line itself: the same field, still typed in, and each press is undone by itself. */
+    @Test
+    void aLineIsMovedByItsKeys() {
+        open();
+        List<Integer> was = ids(newest());
+        int line = was.get(4);
+        TextField field = wiring.ui().field(line);
+        click(line);
+        until("that line", b -> b.current() == line && b.reading().notes().containsKey(line));
+        int past = newest().undo().past();
+        key(Key.UP);
+        until("it up", b -> ids(b).equals(with(was, line, 3)));
+        key(Key.UP);
+        Board b = until("it up again", x -> ids(x).equals(with(was, line, 2)));
+        assertEquals(past + 2, b.undo().past());
+        assertEquals(line, b.current());
+        frames.until("it shown there", () -> top(line) < top(was.get(2)));
+        assertSame(field, wiring.ui().field(line), "the same field, moved");
+        assertTrue(keyboard(line), "and typed in still");
+        assertTrue(newest().reading().notes().containsKey(line), "with what is said beneath it");
+        frames.until("it kept", () -> kept().equals(lines(newest())));
+        ask(Intent.Command.UNDO);
+        until("one back", x -> ids(x).equals(with(was, line, 3)));
+        ask(Intent.Command.UNDO);
+        until("as it was", x -> ids(x).equals(was) && x.reading().drawn().equals(List.of("s")));
+        ask(Intent.Command.REDO);
+        until("redone, and on it", x -> ids(x).equals(with(was, line, 3)) && x.current() == line);
+        assertTrue(keyboard(line));
+    }
+
+    /** Until nothing slides, which takes time and not frames: these come faster than a window's. */
+    private void settled() {
+        long until = System.nanoTime() + 400_000_000L;
+        while (System.nanoTime() < until) {
+            frames.step();
+        }
+    }
+
+    private void pointer(int line, int... down) {
+        Rect at = wiring.ui().number(line).layout().visibleRect();
+        int x = Math.round(at.x() + at.w() / 2);
+        int y = Math.round(at.y() + at.h() / 2);
+        shell.bus().publish(shell.gui().input(), new InputEvent.ButtonPressed(MouseButton.LEFT, x, y, System.nanoTime()));
+        frames.step();
+        int was = 0;
+        for (int to : down) {
+            for (int i = 1; i <= 10; i++) {
+                int now = was + (to - was) * i / 10;
+                int before = was + (to - was) * (i - 1) / 10;
+                shell.bus().publish(shell.gui().input(), new InputEvent.PointerMoved(x, y + now, 0, now - before, System.nanoTime()));
+                frames.step();
+            }
+            was = to;
+        }
+        shell.bus().publish(shell.gui().input(), new InputEvent.ButtonReleased(MouseButton.LEFT, x, y + was, System.nanoTime()));
+        frames.step();
+    }
+
+    /** By its number, past several and part of the way back: one change, however many lines it passed. */
+    @Test
+    void aLineIsDraggedByItsNumber() {
+        open();
+        List<Integer> was = ids(newest());
+        int line = was.get(1);
+        TextField field = wiring.ui().field(line);
+        int past = newest().undo().past();
+        pointer(line, 5000, -5000);
+        until("it first, and the person on it", b -> ids(b).equals(with(was, line, 0)) && b.current() == line);
+        assertEquals(past + 1, newest().undo().past(), "one to undo");
+        assertTrue(keyboard(line), "and the keyboard is in it");
+        assertSame(field, wiring.ui().field(line));
+        frames.until("it shown there", () -> top(line) < top(was.get(0)));
+        settled();
+        pointer(line, 5000);
+        until("it last", b -> ids(b).equals(with(was, line, was.size() - 1)));
+        assertEquals(past + 2, newest().undo().past(), "the next drag is another");
+        ask(Intent.Command.UNDO);
+        until("back to first", b -> ids(b).equals(with(was, line, 0)));
+        ask(Intent.Command.UNDO);
+        until("as it was", b -> ids(b).equals(was));
+    }
+
+    /** The sliders above it stay open meanwhile, so that the line is where the pointer is and not somewhere above. */
+    @Test
+    void aDraggedLineStaysUnderThePointer() {
+        open();
+        List<Integer> was = ids(newest());
+        click(was.get(3));
+        until("a line with sliders", b -> b.current() == was.get(3) && !b.numbers().isEmpty());
+        settled();
+        int line = was.get(6);
+        pointer(line, Math.round(top(was.get(1)) - top(line)));
+        until("it second", b -> ids(b).equals(with(was, line, 1)) && b.current() == line);
+    }
+
+    /** Pressed and hardly moved, a number is a way to its line, though the sliders of the one before close above it. */
+    @Test
+    void aPressOnANumberMovesNothing() {
+        open();
+        List<Integer> was = ids(newest());
+        click(was.get(3));
+        until("a line with sliders", b -> b.current() == was.get(3) && !b.numbers().isEmpty());
+        settled();
+        int past = newest().undo().past();
+        int line = was.get(5);
+        pointer(line, 3, -3, 2);
+        until("on it", b -> b.current() == line);
+        settled();
+        assertEquals(was, ids(newest()));
+        assertEquals(past, newest().undo().past());
+        assertTrue(keyboard(line));
+        pointer(line, 1);   // on the line the person is on already
+        settled();
+        assertTrue(keyboard(line), "a press does not take the keyboard away");
     }
 
     private void click(int line) {

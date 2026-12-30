@@ -15,7 +15,10 @@ import dev.vexelray.gui.keymap.Keymap;
 import dev.vexelray.gui.widget.TextField;
 import dev.vexelray.runtime.core.Timer;
 import sibarum.algcad.Intent.Command;
+import sibarum.algcad.LineMessages.Carried;
+import sibarum.algcad.LineMessages.Dropped;
 import sibarum.algcad.LineMessages.Focused;
+import sibarum.algcad.LineMessages.Nudged;
 import sibarum.algcad.LineMessages.Stepped;
 import sibarum.algcad.PlayMessages.PlayTick;
 import sibarum.algcad.core.Board;
@@ -97,12 +100,12 @@ final class View {
     private int h;
 
     View(Gui gui, Keymap keys, Ui ui, Sender<Intent> intents, Sender<Focused> focused, Sender<Stepped> stepped,
-         Timer timer) {
+         Sender<Nudged> nudged, Sender<Carried> carried, Sender<Dropped> dropped, Timer timer) {
         this.gui = gui;
         this.timer = timer;
         this.ui = ui;
         this.intents = intents;
-        ui.says(focused, stepped);
+        ui.says(focused, stepped, nudged, carried, dropped);
         gui.hear(ui.picture(), NodeEvent.RESIZE, layout -> {
             w = Math.round(layout.rect().w());
             h = Math.round(layout.rect().h());

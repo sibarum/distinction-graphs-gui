@@ -24,6 +24,8 @@ final class Landmarks {
     static final String NAME = "name";
     /** The button that takes a line away, and the line's id. */
     static final String REMOVE = "remove.";
+    /** A line's number, which is what it is dragged by, and the line's id. */
+    static final String MOVE = "move.";
     static final String PICTURE = "picture";
     /** The panels on either side of it. */
     /** What drags one of them: {@code panel.left}, {@code panel.right}. Its width is kept under this name. */

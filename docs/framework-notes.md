@@ -290,3 +290,18 @@ its old node back while that is still leaving, and builds another once it has go
 taken. `Keyed` says nothing when a node has gone, so `Ui.show` finds out by `NodeLayout.ABSENT` before each `reconcile`, and closes the field.
 
 Upstream: `Keyed` tells who built a node when it has gone for good, or a widget's address ends with its node.
+
+## FN-25 · A list of fields cannot be reordered by the stack's own parts 🔬
+
+A line is dragged by its number to another place. `Deck.reorderable()` is the part for that, and was read in the source and not used, because a
+line is a field: the deck makes each card focusable, so Tab would stop twice for each line; after a drop it gives the keyboard to the card and
+not to the field in it; Alt+Up and Alt+Down are heard by a focused card only; and it scrolls by itself, so what stands under the last line
+(**Add a line**) would have to leave the list. MainFrame's FN-16 is the same from the other side.
+
+So `Ui.carry` hears `NodeEvent.DRAG` on the number and works out the place itself (`Ui.slot`), and `Keyed` slides the rows. Two things it had to
+find out. `NodeLayout.rect` is where a row is drawn, so a place worked out from it chases the rows that are sliding out of the way: it goes by their
+heights. And a press on a node that takes no keyboard takes it from the one that had it, so it is given back by hand. It costs some 60 lines, and
+the line does not come away in the hand as a card does.
+
+Upstream: a deck whose cards are not themselves focusable, that takes a handle, says which node in a card gets the keyboard, and can go in a scroller
+of the application's. Or the place alone, worked out for any `Keyed` column.
