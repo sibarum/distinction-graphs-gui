@@ -11,3 +11,5 @@
 - **The legend of what moves the view**: proposed, on hold, nothing built. [new-and-legend.md](new-and-legend.md).
 - **Later artboards**, and what was left out of the first: [workspace.md](workspace.md).
 - **The window can open without the keyboard** and hardly show it (FN-20). To be reproduced, then fixed in the stack.
+- **No video recording**: the camera takes screenshots only. `vexelray-codec-record` adds it, and needs the `ffmpeg-record` folder
+  shipped beside the executable, so it waits for an installer; Vexplore's pom and `installer.json` do both.
