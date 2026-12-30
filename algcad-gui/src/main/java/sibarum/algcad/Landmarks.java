@@ -34,6 +34,15 @@ final class Landmarks {
     static final String PANEL_RIGHT = PANEL + "right";
     static final String LINES = "lines";
     static final String TOOLS = "tools";
+    /** The tabs over the right panel's pages, and the header of each after this: {@code pages.shapes}, {@code pages.display}. */
+    static final String PAGES = "pages";
+    static final String PAGE_SHAPES = PAGES + ".shapes";
+    static final String PAGE_DISPLAY = PAGES + ".display";
+    /** A tile that shows the drawing in a style, and which: {@code style.solid}. */
+    static final String STYLE = "style.";
+    /** What is said about the style chosen: its name, and what it is good for. */
+    static final String STYLE_NAME = "style-name";
+    static final String STYLE_SAYS = "style-says";
     /** What plays a particle: its buttons, a slider for the time, and the time in words. */
     static final String PLAYER = "player";
     static final String TIME = "time";

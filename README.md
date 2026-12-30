@@ -191,6 +191,9 @@ groups the button with other Java programs, and pinning it pins Java. The native
 - **Turn the picture** by dragging it, and use the wheel to go nearer. **Fit** goes back.
 - **Drag the bar beside a panel** to make it wider or narrower. The picture always keeps a quarter of the width. The next run opens with
   them as they were.
+- **Display**, the right panel's second tab, shows the drawing another way: **Glow**, where nothing hides what is behind it; **Solid**; **Contours**, a
+  line at each height; **Outline**; **Slopes**, coloured by the way the surface faces; **Depth**, by distance; and **Steps**, how hard each ray
+  worked. It changes nothing in the drawing, so it is not undone. It is for every drawing, and the next run opens with it.
 - **Combine** takes the last two shapes drawn, and **Transform** the one on your line, or else the last. Each writes a line.
 - **`…`** in a field or a particle's rule is what the other lines about it come to, so each `+ …` line adds its part. A line without it gives
   all of it, and then there can be no other.
@@ -242,18 +245,21 @@ the person does is a **flow**. Read these in this order.
 | `lang/Turnable.java`, `lang/Signs.java` | a number that can be turned; what is typed for a sign. |
 | `lang/Motion.java`, `lang/Track.java`, `lang/Open.java` | a particle's start and what pulls it; where it is at every moment, worked out ahead; and the `…` in a line. |
 | `Drafter.java` | **the controller**: the lines, which one the person is on, and the past, as declared steps on one immutable state. |
-| `Board.java`, `DraftMessages.java`, `FileMessages.java`, `MotionMessages.java`, `PanelMessages.java` | what the view shows; what is asked of the drafter and the jobs. |
+| `Board.java`, `DraftMessages.java`, `FileMessages.java`, `MotionMessages.java`, `PanelMessages.java`, `DisplayMessages.java` | what the view shows; what is asked of the drafter and the jobs. |
 | `Making.java` | what each button writes. |
-| `Study.java`, `Measures.java`, `Follows.java`, `Recalls.java`, `Keeps.java`, `Fetches.java`, `Writes.java`, `Widths.java` | the jobs: reading the lines, measuring what they say, following what moves, reading and writing what is kept, and the files the person chooses, and keeping how wide the panels are. |
+| `Style.java` | the ways to show a drawing, in the order of their tiles. |
+| `Study.java`, `Measures.java`, `Follows.java`, `Recalls.java`, `Keeps.java`, `Fetches.java`, `Writes.java`, `Widths.java`, `Styles.java` | the jobs: reading the lines, measuring what they say, following what moves, reading and writing what is kept, and the files the person chooses, and keeping how wide the panels are and which style was chosen. |
 | `Core.java` | the list of this module's component and jobs. A new one goes on it, or nothing builds it. |
 
 **`algcad-gui`, the view and the framework integration.**
 
 | File | What belongs in it |
 | --- | --- |
-| `DrawingFlows.java` | **the interactions**, one flow each. Start here. |
-| `march/Glow.java` | **the shader**: a ray goes all the way through and gathers light near each wall. Only the distance changes. |
+| `DrawingFlows.java` | **the interactions**, one flow each. Start here. `PanelFlows.java` and `DisplayFlows.java` have those that change nothing in the drawing. |
+| `march/Glow.java` | **the shader**: a ray goes all the way through and gathers light near each wall. Only the distance changes, and the style. |
+| `march/Surface.java` | the other styles: a ray stops at the first wall, and each colours that its own way. |
 | `march/GlowTechnique.java`, `march/Shades.java` | that shader on the graphics card; and the job that makes it. |
+| `Tiles.java`, `Sheet.java` | the styles' tiles, and their pictures, which are one PNG. `checks/styles-sheet.py` makes it from screenshots. |
 | `Ui.java`, `View.java` | the window, and the `@View` the flows' steps call. The view alone knows where the eye is, and what time it is on the page (`Play.java`). |
 | `Recipes.java` | what this module builds. `AlgCadAppWiring` is generated from it. |
 | `Intent.java`, `LineMessages.java` | what a chord asks; what is done to the list of lines. |

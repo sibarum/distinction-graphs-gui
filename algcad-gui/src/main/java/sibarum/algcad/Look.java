@@ -40,6 +40,10 @@ final class Look {
     /** What a particle has. It is drawn in this colour too. */
     static final Role PARTICLE = p -> GOLD;
 
+    private static final Color AMBER = Oklab.polar(0.8100, 0.1700, 75).toColor();
+    /** Round the one of several that is chosen. */
+    static final Role CHOSEN = p -> AMBER;
+
     private Look() {
     }
 }

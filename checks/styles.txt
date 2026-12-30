@@ -1,0 +1,47 @@
+# Each way to show the drawing, in the real window. From the project's folder, in a home of its own:
+# (make algcad-gui/target/shots first)
+#   ottermate --script checks/styles.txt --launch mvn.cmd compile exec:exec -Dautomation=0 -Dapp.jvmArgs=-Dalgcad.home=target/check-home-styles
+await status.drawn Drawn: s
+click pages.display
+click style.glow
+await style-name Glow
+settle
+click style.solid
+await style-name Solid
+await picture drawn as Solid
+settle
+shot target/shots/style-solid.png
+click style.contours
+await style-name Contours
+await picture drawn as Contours
+settle
+shot target/shots/style-contours.png
+click style.outline
+await style-name Outline
+await picture drawn as Outline
+settle
+shot target/shots/style-outline.png
+click style.slopes
+await style-name Slopes
+await picture drawn as Slopes
+settle
+shot target/shots/style-slopes.png
+click style.depth
+await style-name Depth
+await picture drawn as Depth
+settle
+shot target/shots/style-depth.png
+click style.steps
+await style-name Steps
+await picture drawn as Steps
+settle
+shot target/shots/style-steps.png
+click style.glow
+await style-name Glow
+await picture drawn as Glow
+settle
+shot target/shots/style-glow.png
+# The last is kept: the next run opens on it (checks/styles-kept.txt).
+click style.solid
+await style-name Solid
+settle

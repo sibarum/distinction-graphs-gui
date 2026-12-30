@@ -305,3 +305,28 @@ the line does not come away in the hand as a card does.
 
 Upstream: a deck whose cards are not themselves focusable, that takes a handle, says which node in a card gets the keyboard, and can go in a scroller
 of the application's. Or the place alone, worked out for any `Keyed` column.
+
+## FN-26 · The stack writes a PNG and reads none 🔬
+
+The styles' tiles are pictures that ship with the application. `Feed.still` takes pixels, and nothing on an application's class path makes them of
+a file: `Png` (`vexelray-fields-sdg-format`) and `PngWriter` (`-gui-core`) only write, `ArtPair` reads its own format, and `vexelray-codec-image`
+is a dependency made for files the person opens. The JDK's `ImageIO` brings AWT into the native image. So `Sheet` reads the one kind of PNG its
+file is, in some 60 lines, and `SheetTest` holds it to what `ImageIO` says. MainFrame draws its wordmark in code for want of the same.
+
+Upstream: a `Picture.read(anchor, name)` beside `ArtPair.read`, or the icons plugin baking a folder of pictures as it does icons.
+
+## FN-27 · A job's answer inside a flow is not heard by `ottermate` 🔬
+
+`bus graph` lists `Shaded` as a topic, so `hear Shaded` is taken, and `await heard Shaded` then waits its 30 s for nothing, though the job
+answered and the next step ran: seen three times on 2026-12-30. The project's own `CLAUDE.md` says to wait for a job this way. Why was not looked into. The
+view now names the picture for the style it is drawn in (`await picture drawn as Solid`), which a screen reader can use too.
+
+Upstream: have a flow's answers heard by a recorder, or refuse to `hear` a topic that only flows answer on.
+
+## FN-28 · A button cannot be a picture 🔬
+
+A tile is a picture with a word under it, chosen among several. `Button` has words, `IconButton` a glyph, and neither takes a node, so `Tiles`
+makes one of a column: the click, Enter and Space, the focus, the cursor and the colour under the pointer, each by hand, which is what `Button`'s own
+javadoc says every application gets wrong.
+
+Upstream: `Button.content(Node)`, or `IconButton.tile` with an image.

@@ -10,6 +10,9 @@
 - **The icon's drawings** are only here, in `algcad-gui/src/main/rc`: not on the suite's canvas or in `vexelray-icons`, and
   there is no light version. The folder and the repository still have Distinction Graphs' name.
 - **The legend of what moves the view**: proposed, on hold, nothing built. [new-and-legend.md](new-and-legend.md).
+- **Five more styles and Split** (artboard 13): X-ray, Slice, Cubes, Bend and Glass each need a march of their own, and Split two shaders in one picture.
+- **Specks in the solid styles** where the distance is far from exact, as deep in the Klein bottle: a step goes through a thin wall there. Shorter
+  steps cost every shape. The shadows in Solid show faint steps for the same reason.
 - **Later artboards**, and what was left out of the first: [workspace.md](workspace.md).
 - **The window can open without the keyboard** and hardly show it (FN-20). To be reproduced, then fixed in the stack.
 - **No video recording**: the camera takes screenshots only. `vexelray-codec-record` adds it, and needs the `ffmpeg-record` folder

@@ -25,7 +25,7 @@ widens the hole with no stutter.
 | Slot chips and *Running* | yes | the pipeline page (11) |
 | Undo, redo, fit | yes | |
 | Camera button | *decision 4* | |
-| Tabs at top right | left out until there is a second one | with artboard 5 |
+| Tabs at top right | left out until there is a second one, which is *Display*, since 2026-12-30 | the other four |
 | New shape | Box, Ball, Cylinder, Capsule, Cone, Ring, Plane, Gyroid, Equation | Pyramid, Prism, Interior, Fractal, Fluid, Helix, SDF |
 | Combine | Join, Cut, Overlap, Blend | |
 | Transform | Move, Turn, Scale | Boost (7) |
@@ -67,6 +67,16 @@ the stack's compiler pieces and changes nothing in the stack. The third is measu
 - **Each equation is a row of its own**, with a number, an icon, a one-line field and room for a result. One large text field cannot hold
   results between its lines. The cost: moving by arrow key and pasting several lines must be written, and selecting across lines waits.
 - Messages, flows, jobs, landmarks, the native build and `CLAUDE.md`'s rules stay. So do the notes in `framework-notes.md`.
+
+## Display options, 2026-12-30
+
+Artboard 13, *Show the model as*, as the right panel's second tab. Seven of its twelve styles are built, those that need one march or none
+more: Glow, Solid, Contours, Outline, Slopes, Depth and Steps.
+
+- **A style is a setting and not a line.** The artboard writes each as a light equation that can be edited. Decision 2 below stands: there is no light line.
+  So a style is of every drawing, is not undone, and is kept in the settings.
+- **The tiles are pictures of the hollow ball**, made by algCAD, and not of the drawing: that would be a shader for each tile with every new shape.
+- **Not yet**: X-ray, Slice, Cubes, Bend, Glass, and Split, which shows two at once.
 
 ## Slices
 

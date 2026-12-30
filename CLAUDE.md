@@ -54,6 +54,8 @@ changing anything, and its *Asking, and showing* section before adding an intera
   last three of the shader's 24 numbers are its place (`Glow.POINT`), and `Reader` leaves them free.
 - **A new `Program.Op`** goes in five places: `Program.at`, `Program.over`, `Nodes.slope`, `Nodes.neverBelowZero` and `Glow.field`. The first
   three are checked in `ReaderTest`; the last only by looking.
+- **A new `Style`** goes in `Style`, in `Surface.colour` (or beside `Glow.gather`, when it does not stop at the first wall), and in
+  `checks/styles.txt`, whose screenshots `checks/styles-sheet.py` makes the tiles' pictures from: a style with no picture shifts all the others.
 - **`Ui.java`** decides nothing, and a row of it is kept and changed, never built again.
 - **`-core` builds against no widget**, so its tests need no window. Code with no `Gui` in it goes there.
 - **`Landmarks.java`** names everything an automation script may refer to. A new control a test needs to reach gets

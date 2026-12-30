@@ -21,8 +21,10 @@ import sibarum.algcad.LineMessages.Focused;
 import sibarum.algcad.LineMessages.Nudged;
 import sibarum.algcad.LineMessages.Stepped;
 import sibarum.algcad.PlayMessages.PlayTick;
+import sibarum.algcad.StyleMessages.Chosen;
 import sibarum.algcad.core.Board;
 import sibarum.algcad.core.DraftMessages.Typed;
+import sibarum.algcad.core.Style;
 import sibarum.algcad.core.lang.Extent;
 import sibarum.algcad.core.lang.Program;
 import sibarum.algcad.core.lang.Reading;
@@ -92,6 +94,8 @@ final class View {
     private boolean seeking;
     /** The shape a shader was last asked for, and the one drawn. */
     private Shade asked;
+    /** The style what is drawn now is in, which is the one chosen once its shader is there. */
+    private Style drawnAs = Style.GLOW;
     /** What the numbers of that were then. */
     private List<Double> numbers = List.of();
     private TechniqueView before;
@@ -100,12 +104,13 @@ final class View {
     private int h;
 
     View(Gui gui, Keymap keys, Ui ui, Sender<Intent> intents, Sender<Focused> focused, Sender<Stepped> stepped,
-         Sender<Nudged> nudged, Sender<Carried> carried, Sender<Dropped> dropped, Timer timer) {
+         Sender<Nudged> nudged, Sender<Carried> carried, Sender<Dropped> dropped, Sender<Chosen> chosen, Timer timer) {
         this.gui = gui;
         this.timer = timer;
         this.ui = ui;
         this.intents = intents;
         ui.says(focused, stepped, nudged, carried, dropped);
+        ui.tiles().says(chosen);
         gui.hear(ui.picture(), NodeEvent.RESIZE, layout -> {
             w = Math.round(layout.rect().w());
             h = Math.round(layout.rect().h());
@@ -198,7 +203,7 @@ final class View {
 
     /** What to make a shader of, or null when what is drawn needs no other. */
     Shade needs(Program p, boolean point) {
-        Shade needed = p == null ? null : new Shade(p.shape(), point);
+        Shade needed = p == null ? null : new Shade(p.shape(), point, ui.tiles().chosen());
         if (p == null || needed.equals(asked)) {
             return null;
         }
@@ -207,14 +212,28 @@ final class View {
         return needed;
     }
 
+    /** Shows it as {@code style} from now on. What to make a shader of for that, or null when nothing is drawn or it is so already. */
+    Shade styled(Style style) {
+        ui.tiles().show(style);
+        if (asked == null || asked.style() == style) {
+            return null;
+        }
+        asked = new Shade(asked.shape(), asked.point(), style);
+        return asked;
+    }
+
     /** Whether what is drawn now has a particle in it. */
     boolean drawnWithPoint() {
         return scene.view() != null && asked != null && asked.point();
     }
 
+    Style drawnAs() {
+        return drawnAs;
+    }
+
     /** What the board's own program is drawn with. */
     private Shade shade(Program p) {
-        return new Shade(p.shape(), board.reading().motion().isPresent());
+        return new Shade(p.shape(), board.reading().motion().isPresent(), ui.tiles().chosen());
     }
 
     // ------------------------------------------------------------------ playing
@@ -272,7 +291,8 @@ final class View {
         }
         before = scene.view();   // may still be on its way out
         scene = scene.seen(view, shade(p).equals(asked) ? p.values() : numbers);
-        ui.picture().opacity(1);
+        drawnAs = asked.style();
+        ui.picture().name("drawn as " + drawnAs.label).opacity(1);   // what a script waits for, and a screen reader says
     }
 
     // ------------------------------------------------------------------ the lines

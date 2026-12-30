@@ -15,6 +15,7 @@ import dev.supirvast.vastir.tools.Fullscreen;
 import dev.supirvast.vastir.type.Type;
 import dev.vexelray.ir.Ir;
 import dev.vexelray.shader.ComposedShader;
+import sibarum.algcad.core.Style;
 import sibarum.algcad.core.lang.Program;
 import sibarum.algcad.core.lang.Program.Node;
 
@@ -22,9 +23,11 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * The shader every shape is drawn with: only the distance in it changes. A ray goes all the way through and gathers light
- * near each wall, so that nothing hides what is behind it. Light is by height, green over blue over violet, and stronger
- * along lines of equal height. The numbers are read from the push constants, so turning one makes no new shader.
+ * The shader every shape is drawn with: only the distance in it changes, and the {@link Style}. The eye, the
+ * floor and the particle are the same in all of them. In its own style a ray goes all the way through and gathers light
+ * near each wall, so that nothing hides what is behind it; in the others it stops at the first ({@link Surface}). Light is by
+ * height, green over blue over violet, and stronger along lines of equal height. The numbers are read from the push constants,
+ * so turning one makes no new shader.
  */
 public final class Glow {
 
@@ -75,10 +78,7 @@ public final class Glow {
 
         LocalVar light = new LocalVar("light", Ir.V3);
         s.add(new Statement.DeclareVar(light, Ir.v3(0, 0, 0)));
-        floor(s, light, eye, ray, radius);
-        if (of.point()) {
-            point(s, light, eye, ray, radius, middle);
-        }
+        Expr down = floor(s, light, eye, ray, radius);
 
         // Only the part of the ray that is in the ball round the shape.
         Expr reach = let(s, "reach", Ir.mul(radius, Ir.f(1.3)));
@@ -91,6 +91,27 @@ public final class Glow {
         s.add(new Statement.DeclareVar(i, Ir.i(0)));
         Expr far = let(s, "far", Ir.add(Ir.neg(b), half));
 
+        if (of.style() == Style.GLOW) {
+            gather(s, field, light, t, i, eye, ray, radius, middle, inside, far);
+        } else {
+            Surface.draw(s, of.style(), new Surface.Ray(field, light, t, i, eye, ray, radius, middle, inside, far, down));
+        }
+        // Last, so that nothing hides it.
+        if (of.point()) {
+            point(s, light, eye, ray, radius, middle);
+        }
+
+        Expr seen = let(s, "seen", Ir.sub(Ir.v3(1, 1, 1), Expr.MathCall.exp(Ir.neg(read(light)))));
+        s.add(new Statement.InterfaceWrite(color, Ir.v4(Ir.x(seen), Ir.y(seen), Ir.z(seen), Ir.f(1))));
+        s.add(new Statement.ReturnVoid());
+        Function main = new Function("main", new Type.FunctionType(Type.VOID, List.of()), new Region(s));
+        CoreModule module = new CoreModule().addFunction(field).addEntryPoint(EntryPoint.of(main, ShaderStage.FRAGMENT));
+        return ComposedShader.lower(ShaderStage.FRAGMENT, module, Fullscreen.ENTRY_POINT).spirv();
+    }
+
+    /** Light from all along the ray, more of it near a wall. */
+    private static void gather(List<Statement> s, Function field, LocalVar light, LocalVar t, LocalVar i, Expr eye, Expr ray,
+                               Expr radius, Expr middle, Expr inside, Expr far) {
         List<Statement> step = new ArrayList<>();
         Expr p = let(step, "p", Ir.add(eye, Ir.scale(ray, read(t))));
         Expr d = let(step, "d", Ir.abs(new Expr.Call(field, List.of(Ir.add(middle, p)))));
@@ -111,17 +132,10 @@ public final class Glow {
         s.add(new Statement.If(Ir.lt(Ir.f(0), inside), Region.of(new Statement.While(
                 new Expr.Binary(BinaryOp.LOGICAL_AND, new Expr.Binary(BinaryOp.LESS_THAN, read(i), Ir.i(STEPS)),
                         Ir.lt(read(t), far)), new Region(step))), Region.of()));
-
-        Expr seen = let(s, "seen", Ir.sub(Ir.v3(1, 1, 1), Expr.MathCall.exp(Ir.neg(read(light)))));
-        s.add(new Statement.InterfaceWrite(color, Ir.v4(Ir.x(seen), Ir.y(seen), Ir.z(seen), Ir.f(1))));
-        s.add(new Statement.ReturnVoid());
-        Function main = new Function("main", new Type.FunctionType(Type.VOID, List.of()), new Region(s));
-        CoreModule module = new CoreModule().addFunction(field).addEntryPoint(EntryPoint.of(main, ShaderStage.FRAGMENT));
-        return ComposedShader.lower(ShaderStage.FRAGMENT, module, Fullscreen.ENTRY_POINT).spirv();
     }
 
     /** Green at the top, through blue, to violet at the bottom. */
-    private static Expr tint(Expr height) {
+    static Expr tint(Expr height) {
         Expr top = Ir.clamp(Ir.mul(height, Ir.f(1.2)), Ir.f(0), Ir.f(1));
         Expr bottom = Ir.clamp(Ir.mul(height, Ir.f(-1.4)), Ir.f(0), Ir.f(1));
         Expr blue = Ir.v3(.0, .30, 1);
@@ -141,8 +155,8 @@ public final class Glow {
         s.add(new Statement.Assign(light, Ir.add(read(light), Ir.scale(Ir.v3(1, .78, .42), shine))));
     }
 
-    /** A grid under the shape, going dark with distance. */
-    private static void floor(List<Statement> s, LocalVar light, Expr eye, Expr ray, Expr radius) {
+    /** A grid under the shape, going dark with distance. How far along the ray it is, which is below 0 when it is behind the eye. */
+    private static Expr floor(List<Statement> s, LocalVar light, Expr eye, Expr ray, Expr radius) {
         Expr down = let(s, "down", Ir.div(Ir.sub(Ir.mul(radius, Ir.f(-1.05)), Ir.z(eye)), Ir.z(ray)));
         List<Statement> in = new ArrayList<>();
         Expr spot = let(in, "spot", Ir.scale(Ir.add(eye, Ir.scale(ray, down)), Ir.div(Ir.f(2), radius)));
@@ -152,6 +166,7 @@ public final class Glow {
         Expr shine = let(in, "shine", Ir.mul(lines, Ir.mul(Expr.MathCall.exp(Ir.mul(away, Ir.f(-.16))), Ir.f(.55))));
         in.add(new Statement.Assign(light, Ir.scale(Ir.v3(.12, .06, .75), shine)));
         s.add(new Statement.If(Ir.lt(Ir.f(0), down), new Region(in), Region.of()));
+        return down;
     }
 
     private static Expr gridLine(Expr v, Expr width) {
@@ -195,13 +210,13 @@ public final class Glow {
         return let(s, "v" + s.size(), value);
     }
 
-    private static Expr let(List<Statement> s, String name, Expr value) {
+    static Expr let(List<Statement> s, String name, Expr value) {
         LocalVar v = new LocalVar(name, value.type());
         s.add(new Statement.DeclareVar(v, value));
         return read(v);
     }
 
-    private static Expr read(LocalVar v) {
+    static Expr read(LocalVar v) {
         return new Expr.Read(v);
     }
 

@@ -1,0 +1,8 @@
+# After styles.txt, in the same home: it opens on the style that left, and a number turned there makes no new shader.
+await status.drawn Drawn: s
+click pages.display
+await style-name Solid
+settle
+click line.5
+settle
+shot target/shots/style-kept.png

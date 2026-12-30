@@ -9,6 +9,7 @@ import dev.vexelray.framework.shell.Heard;
 import dev.vexelray.framework.shell.Shell;
 import dev.vexelray.framework.shell.VexelApplication;
 import dev.vexelray.gui.core.Cuts;
+import dev.vexelray.gui.core.Node;
 import dev.vexelray.gui.core.layout.NodeLayout;
 import dev.vexelray.gui.core.layout.Rect;
 import dev.vexelray.gui.core.spi.Seams;
@@ -23,6 +24,8 @@ import org.junit.jupiter.api.io.TempDir;
 import sibarum.atchung.Sender;
 import sibarum.algcad.core.Board;
 import sibarum.algcad.core.Making;
+import sibarum.algcad.core.Style;
+import sibarum.algcad.core.Styles;
 import sibarum.algcad.core.Widths;
 import sibarum.tactroller.api.InputEvent;
 import sibarum.tactroller.api.Key;
@@ -570,6 +573,61 @@ class ViewTest {
         }
         shell.bus().publish(shell.gui().input(), new InputEvent.ButtonReleased(MouseButton.LEFT, x + by, y, System.nanoTime()));
         frames.step();
+    }
+
+    private void press(Node at) {
+        Rect r = at.layout().visibleRect();
+        int x = Math.round(r.x() + r.w() / 2);
+        int y = Math.round(r.y() + r.h() / 2);
+        shell.bus().publish(shell.gui().input(), new InputEvent.ButtonPressed(MouseButton.LEFT, x, y, System.nanoTime()));
+        shell.bus().publish(shell.gui().input(), new InputEvent.ButtonReleased(MouseButton.LEFT, x, y, System.nanoTime()));
+    }
+
+    /** Each tile shows the drawing in its style, from a shader of its own, and changes nothing in it. The last is there next time. */
+    @Test
+    void theDrawingIsShownInEachStyle() throws Exception {
+        frames.until("the first picture", () -> wiring.view().scene.view() != null);
+        frames.until("the tabs", () -> wiring.ui().pages().header(1).layout().present());
+        press(wiring.ui().pages().header(1));
+        frames.until("the tiles", () -> wiring.ui().tiles().tile(Style.SOLID).layout().visibleRect().h() > 30);
+        settled();
+        Board was = newest();
+        List<Style> all = new ArrayList<>(List.of(Style.values()));
+        all.remove(Style.GLOW);
+        all.add(Style.GLOW);
+        all.add(Style.DEPTH);
+        for (Style style : all) {
+            var before = wiring.view().scene.view();
+            press(wiring.ui().tiles().tile(style));
+            frames.until(style.label, () -> wiring.view().scene.view() != before);
+            assertEquals(style, wiring.ui().tiles().chosen());
+            assertEquals(was.reading().program().orElseThrow().values(), wiring.view().scene.values(), "the numbers are as they were");
+        }
+        assertEquals(was.undo(), newest().undo(), "it is not a change to the drawing");
+        var before = wiring.view().scene.view();
+        press(wiring.ui().tiles().tile(Style.DEPTH));
+        settled();
+        assertSame(before, wiring.view().scene.view(), "the one shown already is not made again");
+        frames.until("it kept", () -> Styles.of(shell.settings()) == Style.DEPTH);
+        shell.settings().save();
+        again();
+        assertEquals(Style.DEPTH, wiring.ui().tiles().chosen());
+    }
+
+    /** A number turned in another style makes no shader, as in the first. */
+    @Test
+    void aNumberTurnedInAnotherStyleIsTheSameShader() {
+        shell.bus().publish(StyleMessages.Chosen.TOPIC, new StyleMessages.Chosen(Style.SOLID));
+        frames.until("solid", () -> wiring.view().scene.view() != null && wiring.view().drawnAs() == Style.SOLID);
+        var solid = wiring.view().scene.view();
+        int line = newest().lines().get(4).id();
+        shell.bus().publish(LineMessages.Focused.TOPIC, new LineMessages.Focused(line));
+        until("that line", b -> b.current() == line && b.numbers().size() == 2);
+        List<Double> was = wiring.view().scene.values();
+        shell.bus().publish(Slider.CHANGED, new Slider.Changed("main." + Landmarks.NUMBER + line + ".0", .2f));
+        frames.until("the number", () -> !wiring.view().scene.values().equals(was));
+        settled();
+        assertSame(solid, wiring.view().scene.view());
     }
 
     private static List<Integer> ids(Board b) {

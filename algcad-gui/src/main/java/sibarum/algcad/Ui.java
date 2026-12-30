@@ -5,6 +5,7 @@ import dev.vexelray.gui.core.IconSource;
 import dev.vexelray.gui.core.Keyed;
 import dev.vexelray.gui.core.Node;
 import dev.vexelray.gui.core.NodeEvent;
+import dev.vexelray.gui.core.Timing;
 import dev.vexelray.gui.core.edit.History;
 import dev.vexelray.gui.core.input.ClaimScope;
 import dev.vexelray.gui.core.input.CursorShape;
@@ -26,6 +27,7 @@ import dev.vexelray.gui.widget.Button;
 import dev.vexelray.gui.widget.IconButton;
 import dev.vexelray.gui.widget.Slider;
 import dev.vexelray.gui.widget.StatusBar;
+import dev.vexelray.gui.widget.Tabs;
 import dev.vexelray.gui.widget.TextField;
 import dev.vexelray.gui.widget.TitleBar;
 import dev.vexelray.runtime.home.Settings;
@@ -36,6 +38,7 @@ import sibarum.algcad.LineMessages.Nudged;
 import sibarum.algcad.LineMessages.Stepped;
 import sibarum.algcad.core.Board;
 import sibarum.algcad.core.Making;
+import sibarum.algcad.core.Styles;
 import sibarum.algcad.core.MoveMessages.Place;
 import sibarum.algcad.core.Widths;
 import sibarum.algcad.core.lang.Line;
@@ -58,6 +61,7 @@ final class Ui {
 
     private static final Length MATH = Length.rem(.9f);
     private static final Length SMALL = Length.rem(.875f);
+    private static final Timing TURNED = Timing.millis(180, Timing.Curve.OUT_CUBIC);
     private static final Pattern WORD = Pattern.compile("(?<particle>\\p{L}[\\p{L}\\p{N}_&&[^²³]]*\\.\\p{L}+['′″]*)|(?<name>\\p{L}[\\p{L}\\p{N}_&&[^²³]]*)|(?<number>\\d+(?:[./]\\d+)?)");
     private static final Pattern DEFINES = Pattern.compile("\\s*(\\p{L}[\\p{L}\\p{N}_]*)\\s*[:=(].*");
 
@@ -105,6 +109,8 @@ final class Ui {
     private final Button bringBack;
     private final IconButton undo;
     private final IconButton redo;
+    private final Tiles tiles;
+    private final Tabs pages;
     private final Node picture;
     private final Node player;
     private final IconButton play;
@@ -170,15 +176,26 @@ final class Ui {
         picture.append(player);
         gui.landmark(Landmarks.PICTURE, picture);
 
-        Node right = gui.column().width(Length.FILL).height(Length.FILL).padding(Length.rem(1)).gap(Length.rem(.6f))
-                .alignItems(AlignItems.STRETCH).background(Role.CHROME).scroll(false, true);
-        right.children(heading("New shape"), buttons(0, 6), heading("Combine"), buttons(6, 10), heading("Transform"), buttons(10, 13));
+        tiles = new Tiles(gui, Styles.of(settings));
+        pages = new Tabs(gui).name(Landmarks.PAGES).closable(false).crossfade(TURNED);
+        pages.add("Shapes", page().children(heading("New shape"), buttons(0, 6), heading("Combine"), buttons(6, 10), heading("Transform"),
+                buttons(10, 13)));
+        pages.add("Display", page().children(heading("Show the model as"), tiles.node()));
+        gui.landmark(Landmarks.PAGE_SHAPES, pages.header(0));
+        gui.landmark(Landmarks.PAGE_DISPLAY, pages.header(1));
+        Node right = pages.node();
 
         Sides body = new Sides(gui, left, width(settings, Landmarks.PANEL_LEFT, Length.rem(37.5f)), Length.rem(20), picture,
                 right, width(settings, Landmarks.PANEL_RIGHT, Length.rem(16)), Length.rem(13));
         gui.landmark(Landmarks.LINES, left);
         gui.landmark(Landmarks.TOOLS, right);
         gui.root().direction(Direction.COLUMN).background(Role.PAGE).children(titleBar.node(), body.node(), status.node());
+    }
+
+    /** One page of the right panel. */
+    private Node page() {
+        return gui.column().padding(Length.rem(1)).gap(Length.rem(.6f)).alignItems(AlignItems.STRETCH).background(Role.CHROME)
+                .scroll(false, true);
     }
 
     /** As wide as the person last made it, or else {@code usual}. */
@@ -204,6 +221,14 @@ final class Ui {
         this.nudged = nudged;
         this.carried = carried;
         this.dropped = dropped;
+    }
+
+    Tabs pages() {
+        return pages;
+    }
+
+    Tiles tiles() {
+        return tiles;
     }
 
     Node picture() {
