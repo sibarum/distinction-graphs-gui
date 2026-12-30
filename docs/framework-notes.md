@@ -248,3 +248,21 @@ before the one behind had asked, which then found itself uncovered, with the poi
 
 It is the window *behind* that has to have the fix, so an application built before those still does it, whatever is in front. If two built
 since do it, this is open again.
+
+## FN-22 · Key bindings, opened after more than 16 button presses, stopped the application: fixed 📋
+
+Seen by the person, in the published `v0-snapshot`: the window opened and the application was gone. The log: `mailbox for topic
+'Button.Pressed' is full at capacity 16 ... The mailbox has never been drained, in the 264.7 s since it was subscribed`.
+
+`KeyBindings.declare` (`-shell`, line 80) hears `Button.PRESSED` with no address and looks for its Cancel button inside the handler. So
+the window is sent every press in the application, and it takes none until it first opens: they are staged for a tick that is not run. The first
+one hands them all to a mailbox of 16, which is the kind that fails rather than drops. `KeymapWindow` (`vexelray-gui-keymap`, line 77) is written the
+same way.
+
+To reproduce: press *Fit* 30 times, then open *Key bindings…*. With 10 it opens. Any application on the framework with more than
+16 presses in it should do it.
+
+Fixed upstream on 2026-12-29, in both: the mailbox is filtered to its own window's presses, `Set.of(g.name())`, which `Button.PRESSED` is keyed
+by. Naming Cancel's address would not do: the editor already answers to it, and a second mailbox on one address is refused.
+`KeyBindingsTest` holds the first. Still open: a mailbox with no filter, on a window that is not open, could be refused or warned of where it is
+made.
