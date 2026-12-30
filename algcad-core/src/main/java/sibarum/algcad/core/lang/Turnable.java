@@ -20,9 +20,13 @@ public record Turnable(int start, int end, String text, double value, boolean be
             List<Token> tokens = Lexer.read(line);
             for (int i = 0; i < tokens.size(); i++) {
                 Token t = tokens.get(i);
-                if (t.kind() == Kind.NUMBER && (i == 0 || !tokens.get(i - 1).is("^"))) {
+                // The 0 of "at t = 0" is not one: a start is at the start.
+                boolean when = i > 2 && tokens.get(i - 1).is("=") && tokens.get(i - 3).text().equals("at");
+                if (t.kind() == Kind.NUMBER && !when && (i == 0 || !tokens.get(i - 1).is("^"))) {
+                    boolean place = tokens.getFirst().text().contains(".") && i > 0
+                            && (tokens.get(i - 1).is("(") || tokens.get(i - 1).is(","));
                     out.add(new Turnable(t.start(), t.end(), t.text(), t.value(),
-                            i > 0 && tokens.get(i - 1).is(",") && line.contains("move(")));
+                            place || i > 0 && tokens.get(i - 1).is(",") && line.contains("move(")));
                 }
             }
         } catch (Unreadable e) {

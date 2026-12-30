@@ -25,6 +25,9 @@ public record Program(Shape shape, List<Double> values) {
     public record Node(Op op, int a, int b, double value) {
     }
 
+    /** Of nothing: a wall is far from everywhere. */
+    public static final Program NOTHING = new Program(new Shape(List.of(new Node(Op.CONST, 0, 0, 1e3)), 0), List.of());
+
     /** What a node does. */
     public enum Op { CONST, SLOT, X, Y, Z, ADD, SUB, MUL, DIV, NEG, SQRT, ABS, SIGN, MIN, MAX, SIN, COS, EXP }
 
@@ -39,12 +42,19 @@ public record Program(Shape shape, List<Double> values) {
 
     /** The distance at a point: below zero inside. */
     public double at(double x, double y, double z, double[] room) {
+        return at(x, y, z, room, NONE);
+    }
+
+    private static final double[] NONE = {};
+
+    /** The same, with the first numbers {@code first} in place of its own. */
+    double at(double x, double y, double z, double[] room, double[] first) {
         List<Node> nodes = shape.nodes();
         for (int i = 0; i < room.length; i++) {
             Node n = nodes.get(i);
             room[i] = switch (n.op()) {
                 case CONST -> n.value();
-                case SLOT -> values.get(n.a());
+                case SLOT -> n.a() < first.length ? first[n.a()] : values.get(n.a());
                 case X -> x;
                 case Y -> y;
                 case Z -> z;

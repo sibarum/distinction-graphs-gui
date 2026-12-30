@@ -9,7 +9,7 @@ record Intent(Command command) {
 
     enum Command {
         /** The first two are sent by the window's history as it undoes, and by nothing else. */
-        UNDO, REDO, REMOVE, FIT, ZOOM_IN, ZOOM_OUT, ZOOM_RESET;
+        UNDO, REDO, REMOVE, FIT, ZOOM_IN, ZOOM_OUT, ZOOM_RESET, PLAY, START;
 
         String landmark() {
             return Landmarks.DO + name().toLowerCase(java.util.Locale.ROOT).replace('_', '-');

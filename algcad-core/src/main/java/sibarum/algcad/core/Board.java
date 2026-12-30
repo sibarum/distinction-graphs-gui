@@ -4,6 +4,7 @@ import dev.vexelray.runtime.api.TopicKind;
 import sibarum.algcad.core.lang.Extent;
 import sibarum.algcad.core.lang.Line;
 import sibarum.algcad.core.lang.Reading;
+import sibarum.algcad.core.lang.Track;
 import sibarum.algcad.core.lang.Turnable;
 import sibarum.atchung.Topic;
 
@@ -19,10 +20,11 @@ import java.util.stream.Stream;
  * @param extent  where what is drawn is, and the volumes in the reading: these are measured after it is read, and may be a little behind
  * @param message what there is to say, or empty
  * @param previous what the drawing that can be brought back is called, which may be empty, or null when none can be
+ * @param track   where the particle goes, which is the last answer while a newer one is worked out
  * @param heard   the count of the last {@link DraftMessages.Typed} this has in it
  */
 public record Board(List<Line> lines, int current, List<Number> numbers, Reading reading, Extent extent, Undoable undo,
-                    String message, String previous, long heard) {
+                    String message, String previous, Track track, long heard) {
 
     /** @param most what its slider ends at, which stays while it is dragged */
     public record Number(Turnable number, int most) {

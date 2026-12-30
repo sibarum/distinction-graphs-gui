@@ -172,6 +172,73 @@ class ViewTest {
         return Double.parseDouble(b.reading().notes().get(line).text().substring(2));
     }
 
+    private void write(String... lines) {
+        press(Landmarks.SHEET_NEW);
+        until("nothing", Board::blank);
+        for (int i = 0; i < lines.length; i++) {
+            if (i > 0) {
+                int before = i;
+                press(Landmarks.SHEET_ADD);
+                until("a line", b -> b.lines().size() == before + 1);
+            }
+            int line = newest().current();
+            frames.until("its field", () -> wiring.ui().field(line) != null);
+            wiring.ui().field(line).text(lines[i]);
+            String text = lines[i];
+            until(text, b -> text(b).equals(text));
+        }
+    }
+
+    /** A page with a particle can be played, stopped, gone back in and turned while it plays; one without has nothing to play. */
+    @Test
+    void aParticleIsPlayed() {
+        assertTrue(!playable(), "nothing moves, so there is nothing to play");
+        write("f = (√(x² + y²) - 1)² + z²", "a: f ≤ 1/16", "q.x = (7/5, 0, 1/6), q.x' = (0, 3/5, 1/8), at t = 0", "q.x'' = -∇f(q.x) + …");
+        Board b = until("where it goes", x -> x.track().seconds() == 60);
+        assertTrue(b.reading().notes().values().stream().noneMatch(n -> n.alert()), b.reading().notes().toString());
+        frames.until("the player", () -> playable());
+        assertEquals("0 s of 60 s", said());
+        frames.until("it drawn with the ring", () -> wiring.view().drawnWithPoint());
+        shell.bus().publish(Slider.CHANGED, new Slider.Changed("main." + Landmarks.TIME, .5f));
+        shell.bus().publish(Slider.COMMITTED, new Slider.Committed("main." + Landmarks.TIME, .5f));
+        frames.until("half way", () -> said().equals("30 s of 60 s"));
+        assertTrue(!wiring.view().scene.play().on(), "and it does not play until it is asked");
+        press("do.play");
+        frames.until("it to go on", () -> said().equals("31 s of 60 s"));
+        shell.bus().publish(Intent.INTENTS, new Intent(Intent.Command.PLAY));
+        frames.until("it to stop", () -> !wiring.view().scene.play().on());
+        press("do.start");
+        frames.until("the start", () -> said().equals("0 s of 60 s"));
+        press(Landmarks.SHEET_NEW);
+        until("nothing", x -> x.blank() && x.track().none());
+        frames.until("no player", () -> !playable());
+    }
+
+    /** Another path is played on from the same moment. */
+    @Test
+    void aNumberIsTurnedWhileItPlays() {
+        write("q.x = (0, 0, 1), q.x' = (1, 0, 0), at t = 0", "q.x'' = (0, 0, -1/10) + …");
+        Board was = until("where it goes", x -> !x.track().none());
+        frames.until("the player", () -> playable());
+        press("do.play");
+        frames.until("it to play", () -> said().equals("1 s of 60 s"));
+        shell.bus().publish(LineMessages.Focused.TOPIC, new LineMessages.Focused(newest().lines().getFirst().id()));
+        until("the first line", x -> x.current() == x.lines().getFirst().id() && x.numbers().size() == 6);
+        shell.bus().publish(Slider.CHANGED, new Slider.Changed("main." + Landmarks.NUMBER + newest().current() + ".3", .9f));
+        until("another path", x -> !x.track().equals(was.track()));
+        frames.until("it shown", () -> wiring.view().scene.track().equals(newest().track()));
+        assertTrue(wiring.view().scene.play().on(), "still playing");
+        assertTrue(wiring.view().scene.play().now(System.nanoTime()) >= 1, "from where it was");
+    }
+
+    private boolean playable() {
+        return wiring.ui().playable();
+    }
+
+    private String said() {
+        return wiring.ui().timeSaid();
+    }
+
     /** New puts the drawing away, where a restart finds it, and either way back gives the same lines. */
     @Test
     void newIsUndoneAndBroughtBack() throws Exception {

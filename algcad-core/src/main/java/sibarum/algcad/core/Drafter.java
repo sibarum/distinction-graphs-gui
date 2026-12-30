@@ -23,10 +23,14 @@ import sibarum.algcad.core.DraftMessages.Studied;
 import sibarum.algcad.core.DraftMessages.Turn;
 import sibarum.algcad.core.DraftMessages.Typed;
 import sibarum.algcad.core.DraftMessages.Undo;
+import sibarum.algcad.core.MotionMessages.Follow;
+import sibarum.algcad.core.MotionMessages.Followed;
 import sibarum.algcad.core.lang.Extent;
 import sibarum.algcad.core.lang.Line;
+import sibarum.algcad.core.lang.Motion;
 import sibarum.algcad.core.lang.Program;
 import sibarum.algcad.core.lang.Reading;
+import sibarum.algcad.core.lang.Track;
 import sibarum.algcad.core.lang.Turnable;
 import sibarum.atchung.Inbox;
 import sibarum.atchung.Ledger;
@@ -43,13 +47,14 @@ import java.util.stream.IntStream;
 
 /**
  * The controller. <b>The lines are the drawing</b>: everything the person does changes them, and everything shown is read
- * from them. Every step ends by sending the whole {@link Board}, and by having what changed read ({@link Study}), measured ({@link Measures}) and kept.
+ * from them. Every step ends by sending the whole {@link Board}, and by having what changed read ({@link Study}), measured ({@link Measures}),
+ * followed ({@link Follows}) and kept.
  *
- * <p>Jobs keep no order, so one reading is out at a time, one measuring and one write; whatever changed meanwhile goes in the next.
+ * <p>Jobs keep no order, so one reading is out at a time, one measuring, one following and one write; whatever changed meanwhile goes in the next.
  */
 @Component
-@Hears({Studied.class, Measured.class, Kept.class})
-@Publishes({Board.class, Read.class, Measure.class, Keep.class})
+@Hears({Studied.class, Measured.class, Followed.class, Kept.class})
+@Publishes({Board.class, Read.class, Measure.class, Follow.class, Keep.class})
 public final class Drafter {
 
     private static final int CAPACITY = 256;
@@ -108,6 +113,9 @@ public final class Drafter {
      * @param out     the {@code made} being read, or -1
      * @param measured the {@code made} of the reading last measured
      * @param measuring whether a measuring is out
+     * @param followed what moves, as last sent to be followed, or empty
+     * @param following whether a following is out
+     * @param track   where that goes
      * @param mosts   what the sliders of the current line end at
      * @param kept    what was last sent to be kept, or null before anything may be
      * @param writing whether a write is out
@@ -116,11 +124,12 @@ public final class Drafter {
      */
     @Withers
     public record State(Sheet sheet, int last, List<Sheet> past, List<Sheet> next, String run, long era, long steps, long made,
-                        long read, long out, long measured, boolean measuring, Reading reading, Extent extent, List<Integer> mosts, String kept, boolean writing,
+                        long read, long out, long measured, boolean measuring, Reading reading, Extent extent,
+                        Optional<Motion> followed, boolean following, Track track, List<Integer> mosts, String kept, boolean writing,
                         String previous, String keptPrevious, String message, long heard) implements DrafterStateWithers {
 
         public static final State INITIAL = new State(new Sheet(List.of(new Line(1, "")), 1), 1, List.of(), List.of(), "", 0, 0,
-                0, -1, -1, -1, false, Reading.NOTHING, Extent.NOTHING, List.of(), null, false, "", "", "", 0);
+                0, -1, -1, -1, false, Reading.NOTHING, Extent.NOTHING, Optional.empty(), false, Track.NONE, List.of(), null, false, "", "", "", 0);
 
         public State {
             past = List.copyOf(past);
@@ -134,7 +143,7 @@ public final class Drafter {
             return new Board(sheet.lines(), sheet.current(), IntStream.range(0, numbers.size())
                     .mapToObj(i -> new Board.Number(numbers.get(i), known ? mosts.get(i) : numbers.get(i).most())).toList(),
                     reading, extent, new Board.Undoable(era, steps, past.size(), next.size()), message,
-                    sheet.blank() && !previous.isEmpty() ? Board.name(previous.lines()) : null, heard);
+                    sheet.blank() && !previous.isEmpty() ? Board.name(previous.lines()) : null, track, heard);
         }
     }
 
@@ -144,7 +153,9 @@ public final class Drafter {
         Step<State, Studied> studied = b.step("studied", Drafter::studied);
         Step<State, Measured> measured = b.step("measured", Drafter::sized);
         Step<State, Kept> kept = b.step("kept", Drafter::kept);
-        b.on(DraftMessages.STUDIED_TOPIC, studied).on(DraftMessages.MEASURED_TOPIC, measured).on(DraftMessages.KEPT_TOPIC, kept);
+        Step<State, Followed> followed = b.step("followed", Drafter::followed);
+        b.on(DraftMessages.STUDIED_TOPIC, studied).on(DraftMessages.MEASURED_TOPIC, measured).on(DraftMessages.KEPT_TOPIC, kept)
+                .on(MotionMessages.FOLLOWED_TOPIC, followed);
         ledger = b.build(inbox, "drafter", CAPACITY);
     }
 
@@ -157,8 +168,14 @@ public final class Drafter {
             now = now.withOut(now.made());
         }
         if (!now.measuring() && now.measured() != now.read()) {
-            out.send(DraftMessages.MEASURE_TOPIC, new Measure(now.read(), now.reading().program(), now.reading().volumes()));
+            out.send(DraftMessages.MEASURE_TOPIC, new Measure(now.read(), now.reading().program(), now.reading().volumes(),
+                    now.reading().motion().isPresent()));
             now = now.withMeasuring(true);
+        }
+        if (!now.following() && !now.followed().equals(now.reading().motion())) {
+            Optional<Motion> motion = now.reading().motion();
+            motion.ifPresent(m -> out.send(MotionMessages.FOLLOW_TOPIC, new Follow(m)));
+            now = now.withFollowed(motion).withFollowing(motion.isPresent()).withTrack(motion.isPresent() ? now.track() : Track.NONE);
         }
         if (!now.writing() && now.kept() != null && !now.kept().equals(now.sheet().text())) {
             boolean known = now.previous().isEmpty() || now.previous().equals(now.keptPrevious());
@@ -174,13 +191,19 @@ public final class Drafter {
         Reading r = a.reading();
         boolean stays = r.program().isEmpty() && s.reading().program().isPresent()
                 && r.notes().values().stream().anyMatch(Reading.Note::alert);
+        boolean goes = r.motion().isEmpty() && s.reading().motion().isPresent() && r.kinds().entrySet().stream()
+                .anyMatch(e -> e.getValue() == Reading.Kind.PARTICLE && r.notes().containsKey(e.getKey()));
         State now = s.withOut(-1).withRead(a.made());
         // A volume stays as it was until it is measured again.
         Map<Integer, Reading.Note> notes = new HashMap<>(r.notes());
         r.volumes().keySet().stream().filter(s.reading().volumes()::containsKey).filter(s.reading().notes()::containsKey)
                 .forEach(line -> notes.putIfAbsent(line, s.reading().notes().get(line)));
         return shown(now.withReading(new Reading(notes, r.kinds(), r.drawn(), stays ? s.reading().program() : r.program(),
-                r.volumes())), out);
+                r.volumes(), goes ? s.reading().motion() : r.motion())), out);
+    }
+
+    private static State followed(State s, Followed f, Out out) {
+        return shown(s.withFollowing(false).withTrack(f.track()), out);
     }
 
     /** While a number is dragged this is always of an older one, and still the best there is. Of another shape it is of no use. */
@@ -193,7 +216,7 @@ public final class Drafter {
             }
         });
         State now = s.withMeasuring(false).withMeasured(m.of().made())
-                .withReading(new Reading(notes, r.kinds(), r.drawn(), r.program(), r.volumes()));
+                .withReading(new Reading(notes, r.kinds(), r.drawn(), r.program(), r.volumes(), r.motion()));
         return shown(same(r.program(), m.of().program()) ? now.withExtent(m.extent()) : now, out);
     }
 

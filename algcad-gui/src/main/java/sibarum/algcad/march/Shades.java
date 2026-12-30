@@ -7,6 +7,6 @@ import dev.vexelray.runtime.api.Job;
 public final class Shades {
 
     public Shaded run(Shade s) {
-        return Shaded.of(s.shape(), Glow.fragment(s.shape()));
+        return Shaded.of(s, Glow.fragment(s));
     }
 }

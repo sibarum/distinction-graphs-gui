@@ -19,6 +19,12 @@ final class Parser {
         record Minus(Value a) implements Value {}
         record Power(Value a, int n) implements Value {}
         record Call(String name, List<Value> args) implements Value {}
+        /** Three numbers: a place, or how fast something goes. */
+        record Triple(Value x, Value y, Value z) implements Value {}
+        /** {@code ∇f(at)}: how fast a field changes there. */
+        record Slope(String field, Value at) implements Value {}
+        /** {@code …}: what the lines before this one come to ({@link Open}). */
+        record Rest() implements Value {}
     }
 
     /** A shape: the places where something is so. */
@@ -54,7 +60,7 @@ final class Parser {
         return tokens.get(at);
     }
 
-    private boolean take(String sign) {
+    boolean take(String sign) {
         if (now().is(sign)) {
             at++;
             return true;
@@ -62,14 +68,22 @@ final class Parser {
         return false;
     }
 
-    private void need(String sign) {
+    /** The next thing, taken when it is a name. */
+    String name() {
+        if (now().kind() != Kind.NAME) {
+            throw new Unreadable(now().kind() == Kind.END ? "something is still missing at the end" : "“" + now().text() + "” does not fit there");
+        }
+        return tokens.get(at++).text();
+    }
+
+    void need(String sign) {
         if (!take(sign)) {
             throw new Unreadable(now().kind() == Kind.END ? "“" + sign + "” is still missing"
                     : "“" + sign + "” is missing before “" + now().text() + "”");
         }
     }
 
-    private void end() {
+    void end() {
         if (now().kind() != Kind.END) {
             throw new Unreadable("“" + now().text() + "” does not fit there");
         }
@@ -187,7 +201,7 @@ final class Parser {
 
     // ------------------------------------------------------------------ values, as cott-ledger reads them
 
-    private Value value() {
+    Value value() {
         Value v = product();
         while (now().is("+") || now().is("-")) {
             char sign = tokens.get(at++).text().charAt(0);
@@ -203,7 +217,7 @@ final class Parser {
                 char sign = tokens.get(at++).text().charAt(0);
                 v = new Value.Two(sign, v, signed());
             } else if (now().kind() == Kind.NUMBER || now().kind() == Kind.NAME && !shapes.contains(now().text())
-                    || now().is("(") || now().is("√")) {
+                    || now().is("(") || now().is("√") || now().is("∇")) {
                 v = new Value.Two('*', v, power());
             } else {
                 return v;
@@ -239,8 +253,23 @@ final class Parser {
         if (t.is("√")) {
             return new Value.Call("sqrt", List.of(atom()));
         }
+        if (t.is("…")) {
+            return new Value.Rest();
+        }
+        if (t.is("∇")) {
+            String field = name();
+            need("(");
+            Value of = value();
+            need(")");
+            return new Value.Slope(field, of);
+        }
         if (t.is("(")) {
             Value v = value();
+            if (take(",")) {
+                Value y = value();
+                need(",");
+                v = new Value.Triple(v, y, value());
+            }
             need(")");
             return v;
         }

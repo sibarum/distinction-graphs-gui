@@ -18,6 +18,10 @@ public final class Signs {
         CODES.put("\\cup", "∪");
         CODES.put("\\cut", "∖");
         CODES.put("\\sqrt", "√");
+        CODES.put("...", "…");
+        CODES.put("\\grad", "∇");
+        CODES.put("\\in", "∈");
+        CODES.put("\\R", "ℝ");
     }
 
     /** A line, and where the caret is in it. */

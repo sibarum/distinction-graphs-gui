@@ -13,15 +13,19 @@ import dev.vexelray.gui.core.input.DragEvent;
 import dev.vexelray.gui.core.input.Shortcut;
 import dev.vexelray.gui.keymap.Keymap;
 import dev.vexelray.gui.widget.TextField;
+import dev.vexelray.runtime.core.Timer;
 import sibarum.algcad.Intent.Command;
 import sibarum.algcad.LineMessages.Focused;
 import sibarum.algcad.LineMessages.Stepped;
+import sibarum.algcad.PlayMessages.PlayTick;
 import sibarum.algcad.core.Board;
 import sibarum.algcad.core.DraftMessages.Typed;
 import sibarum.algcad.core.lang.Extent;
 import sibarum.algcad.core.lang.Program;
 import sibarum.algcad.core.lang.Reading;
 import sibarum.algcad.core.lang.Signs;
+import sibarum.algcad.core.lang.Track;
+import sibarum.algcad.march.Glow;
 import sibarum.algcad.march.GlowTechnique;
 import sibarum.algcad.march.Shade;
 import sibarum.algcad.march.Shaded;
@@ -29,6 +33,7 @@ import sibarum.atchung.Sender;
 import sibarum.tactroller.api.Key;
 import sibarum.tactroller.api.Modifier;
 
+import java.time.Duration;
 import java.util.List;
 
 /** The view: what the drafter decided, shown, and where the person looks from, which is nobody else's business. */
@@ -37,6 +42,7 @@ final class View {
 
     private static final long GLIDE = 350_000_000L;
     private static final double TURN = .008;
+    private static final Duration TICK = Duration.ofMillis(100);
     /** How many radii away the eye is when what is drawn fits. */
     private static final double FITS = 2.8;
 
@@ -47,11 +53,26 @@ final class View {
         }
     }
 
-    /** What is drawn in each frame: from one eye to another, beginning at {@code began}, by {@link System#nanoTime}. */
-    record Scene(TechniqueView view, List<Double> values, Eye from, Eye to, long began) {
+    /**
+     * What is drawn in each frame: from one eye to another, beginning at {@code began}, by {@link System#nanoTime}; and the
+     * particle where it is on its track then.
+     */
+    record Scene(TechniqueView view, List<Double> values, Eye from, Eye to, long began, Track track, Play play) {
+        Scene seen(TechniqueView view, List<Double> values) {
+            return new Scene(view, values, from, to, began, track, play);
+        }
+
+        Scene looked(Eye from, Eye to, long began) {
+            return new Scene(view, values, from, to, began, track, play);
+        }
+
+        Scene played(Track track, Play play) {
+            return new Scene(view, values, from, to, began, track, play);
+        }
     }
 
-    Scene scene = new Scene(null, List.of(), new Eye(-.9, .42, 4.5, 0, 0, 0, 1.4), new Eye(-.9, .42, 4.5, 0, 0, 0, 1.4), 0);
+    Scene scene = new Scene(null, List.of(), new Eye(-.9, .42, 4.5, 0, 0, 0, 1.4), new Eye(-.9, .42, 4.5, 0, 0, 0, 1.4), 0,
+            Track.NONE, Play.NONE);
 
     private final Gui gui;
     private final Ui ui;
@@ -61,8 +82,13 @@ final class View {
     private long typed;
     private Typed last;
     private String dragging = "";
+    private final Timer timer;
+    /** The ticks while it plays, or null. */
+    private Timer.Scheduled ticking;
+    /** Whether the time is being dragged, so that its slider is where the pointer is. */
+    private boolean seeking;
     /** The shape a shader was last asked for, and the one drawn. */
-    private Program.Shape asked;
+    private Shade asked;
     /** What the numbers of that were then. */
     private List<Double> numbers = List.of();
     private TechniqueView before;
@@ -70,8 +96,10 @@ final class View {
     private int w;
     private int h;
 
-    View(Gui gui, Keymap keys, Ui ui, Sender<Intent> intents, Sender<Focused> focused, Sender<Stepped> stepped) {
+    View(Gui gui, Keymap keys, Ui ui, Sender<Intent> intents, Sender<Focused> focused, Sender<Stepped> stepped,
+         Timer timer) {
         this.gui = gui;
+        this.timer = timer;
         this.ui = ui;
         this.intents = intents;
         ui.says(focused, stepped);
@@ -88,6 +116,7 @@ final class View {
         gui.cursor(ui.picture(), CursorShape.GRAB);
         command(keys, "line.remove", "Remove the line", Command.REMOVE, Shortcut.of(Key.D, Modifier.CONTROL));
         command(keys, "view.fit", "Fit what is drawn", Command.FIT, Shortcut.of(Key.F, Modifier.CONTROL));
+        command(keys, "view.play", "Play or pause", Command.PLAY, Shortcut.of(Key.SPACE, Modifier.CONTROL));
         command(keys, "view.zoom-in", "Zoom in", Command.ZOOM_IN, Shortcut.of(Key.EQUAL, Modifier.CONTROL));
         command(keys, "view.zoom-out", "Zoom out", Command.ZOOM_OUT, Shortcut.of(Key.MINUS, Modifier.CONTROL));
         command(keys, "view.zoom-reset", "Reset zoom", Command.ZOOM_RESET, Shortcut.of(Key.DIGIT_0, Modifier.CONTROL));
@@ -119,7 +148,18 @@ final class View {
         for (int i = 0; i < s.values().size(); i++) {
             out.param(s.view(), 7 + i, s.values().get(i).floatValue());
         }
-        return past < 1 ? frame.presentNanos() : Frame.NEVER;
+        if (s.track().none()) {
+            // Not followed yet: out of sight, and not in the middle. With more numbers than this there is no particle.
+            for (int axis = 0; axis < 3 && s.values().size() <= Program.SLOTS - 3; axis++) {
+                out.param(s.view(), Glow.POINT + axis, 1e6f);
+            }
+            return past < 1 ? frame.presentNanos() : Frame.NEVER;
+        }
+        double at = s.play().now(frame.monoNanos());
+        for (int axis = 0; axis < 3; axis++) {
+            out.param(s.view(), Glow.POINT + axis, s.track().at(at, axis));
+        }
+        return past < 1 || s.play().on() && at < s.play().seconds() ? frame.presentNanos() : Frame.NEVER;
     }
 
     private static double between(double a, double b, double t) {
@@ -134,12 +174,12 @@ final class View {
 
     private void look(double yaw, double pitch, double away) {
         Eye to = scene.to().turned(yaw, pitch, away);
-        scene = new Scene(scene.view(), scene.values(), to, to, 0);
+        scene = scene.looked(to, to, 0);
     }
 
     private void glide(Eye to) {
         if (!to.equals(scene.to())) {
-            scene = new Scene(scene.view(), scene.values(), scene.to(), to, System.nanoTime());
+            scene = scene.looked(scene.to(), to, System.nanoTime());
         }
     }
 
@@ -149,18 +189,66 @@ final class View {
     }
 
     /** What to make a shader of, or null when what is drawn needs no other. */
-    Shade needs(Program p) {
-        if (p == null || p.shape().equals(asked)) {
+    Shade needs(Program p, boolean point) {
+        Shade needed = p == null ? null : new Shade(p.shape(), point);
+        if (p == null || needed.equals(asked)) {
             return null;
         }
-        asked = p.shape();
+        asked = needed;
         numbers = p.values();
-        return new Shade(asked);
+        return needed;
+    }
+
+    /** Whether what is drawn now has a particle in it. */
+    boolean drawnWithPoint() {
+        return scene.view() != null && asked != null && asked.point();
+    }
+
+    /** What the board's own program is drawn with. */
+    private Shade shade(Program p) {
+        return new Shade(p.shape(), board.reading().motion().isPresent());
+    }
+
+    // ------------------------------------------------------------------ playing
+
+    private void play(Play next) {
+        scene = scene.played(scene.track(), next);
+        if (next.on() && ticking == null) {
+            ticking = timer.every(TICK, PlayTick.TOPIC, new PlayTick());
+        } else if (!next.on() && ticking != null) {
+            ticking.cancel();
+            ticking = null;
+        }
+        said();
+    }
+
+    private void said() {
+        Play p = scene.play();
+        double at = p.now(System.nanoTime());
+        ui.plays(!scene.track().none(), p.on(), seeking || p.seconds() == 0 ? -1 : (float) (at / p.seconds()), at, p.seconds());
+    }
+
+    void tick() {
+        if (scene.play().on() && scene.play().ended(System.nanoTime())) {
+            play(scene.play().turned(System.nanoTime()));
+        } else {
+            said();
+        }
+    }
+
+    void seek(double part) {
+        seeking = true;
+        play(scene.play().from(part * scene.play().seconds(), System.nanoTime()));
+    }
+
+    void sought() {
+        seeking = false;
+        said();
     }
 
     /** A shader is ready. The last picture stays until it is, and one that something newer has overtaken is dropped. */
     void put(Shaded s) {
-        if (!s.shape().equals(asked)) {
+        if (!s.of().equals(asked)) {
             return;
         }
         Program p = board.reading().program().orElse(null);
@@ -175,7 +263,7 @@ final class View {
             before.close();
         }
         before = scene.view();   // may still be on its way out
-        scene = new Scene(view, p.shape().equals(asked) ? p.values() : numbers, scene.from(), scene.to(), scene.began());
+        scene = scene.seen(view, shade(p).equals(asked) ? p.values() : numbers);
         ui.picture().opacity(1);
     }
 
@@ -185,20 +273,26 @@ final class View {
         board = b;
         remember(b.undo());
         ui.show(b, b.heard() < typed, dragging);
+        if (!b.track().equals(scene.track())) {
+            // Another path is played on from the same moment, so that a number turned shows at once what it does.
+            Play on = scene.track().none() ? Play.NONE : scene.play();
+            scene = scene.played(b.track(), on);
+            play(on.of(b.track().seconds(), System.nanoTime()));
+        }
         Program p = b.reading().program().orElse(null);
         if (p == null) {
             if (scene.view() != null && b.reading() != Reading.NOTHING) {
                 ui.picture().image((TechniqueView) null);
                 before = scene.view();
-                scene = new Scene(null, List.of(), scene.from(), scene.to(), scene.began());
+                scene = scene.seen(null, List.of());
                 asked = null;
             }
             return;
         }
-        if (p.shape().equals(asked)) {
-            scene = new Scene(scene.view(), p.values(), scene.from(), scene.to(), scene.began());
+        if (shade(p).equals(asked)) {
+            scene = scene.seen(scene.view(), p.values());
         }
-        Extent e = b.extent();
+        Extent e = b.extent().equals(Extent.NOTHING) ? b.track().extent() : b.extent();
         if (e.equals(Extent.NOTHING)) {
             return;   // not measured yet, or there is nothing to look at
         }
@@ -256,6 +350,12 @@ final class View {
             case UNDO -> gui.undo(gui.history());
             case REDO -> gui.redo(gui.history());
             case FIT -> fit();
+            case PLAY -> {
+                if (!scene.track().none()) {
+                    play(scene.play().turned(System.nanoTime()));
+                }
+            }
+            case START -> play(scene.play().from(0, System.nanoTime()));
             case ZOOM_IN -> gui.zoomIn();
             case ZOOM_OUT -> gui.zoomOut();
             case ZOOM_RESET -> gui.resetZoom();

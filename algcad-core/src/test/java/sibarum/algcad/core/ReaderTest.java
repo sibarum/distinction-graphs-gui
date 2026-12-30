@@ -52,7 +52,7 @@ class ReaderTest {
             lines.add(new Line(lines.size() + 1, text));
         }
         DraftMessages.Studied s = new Study().run(new DraftMessages.Read(1, lines));
-        DraftMessages.Measured m = new Measures().run(new DraftMessages.Measure(1, s.reading().program(), s.reading().volumes()));
+        DraftMessages.Measured m = new Measures().run(new DraftMessages.Measure(1, s.reading().program(), s.reading().volumes(), false));
         assertEquals(List.of("s"), s.reading().drawn());
         assertTrue(s.reading().notes().values().stream().noneMatch(Reading.Note::alert), s.reading().notes().toString());
         assertEquals("r = 2/5 ≈ 0.4", s.reading().notes().get(5).text());

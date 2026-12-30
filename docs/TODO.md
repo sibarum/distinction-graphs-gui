@@ -13,3 +13,8 @@
 - **The window can open without the keyboard** and hardly show it (FN-20). To be reproduced, then fixed in the stack.
 - **No video recording**: the camera takes screenshots only. `vexelray-codec-record` adds it, and needs the `ffmpeg-record` folder
   shipped beside the executable, so it waits for an installer; Vexplore's pom and `installer.json` do both.
+- **Particles**: one, with a place, and only `+ …`. Not yet: several, clouds, a particle that makes a field, contact, turning and other kinds
+  of value, `… ·`, a drawn shape that moves, lines moved by dragging. Its steps are all of one size, so a very steep field throws it off.
+  A path is a minute long. One that could not be followed that far just ends, and nothing says why.
+- **Letters typed faster than a person types** land in the wrong place: after Enter they go into the old line until the new one is there, and
+  after a code such as `\sqrt` some go in where its sign was put. Seen only from a script (`checks/play.txt` waits for each line).

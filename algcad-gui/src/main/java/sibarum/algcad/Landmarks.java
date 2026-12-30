@@ -23,6 +23,10 @@ final class Landmarks {
     /** The button that takes a line away, and the line's id. */
     static final String REMOVE = "remove.";
     static final String PICTURE = "picture";
+    /** What plays a particle: its buttons, a slider for the time, and the time in words. */
+    static final String PLAYER = "player";
+    static final String TIME = "time";
+    static final String TIME_SAID = "time.said";
     static final String STATUS = "status";
     static final String STATUS_DRAWN = "status.drawn";
     static final String STATUS_MESSAGE = "status.message";

@@ -45,7 +45,7 @@ final class Ui {
 
     private static final Length MATH = Length.rem(.9f);
     private static final Length SMALL = Length.rem(.875f);
-    private static final Pattern WORD = Pattern.compile("(?<name>\\p{L}[\\p{L}\\p{N}_&&[^²³]]*)|(?<number>\\d+(?:[./]\\d+)?)");
+    private static final Pattern WORD = Pattern.compile("(?<particle>\\p{L}[\\p{L}\\p{N}_&&[^²³]]*\\.\\p{L}+['′″]*)|(?<name>\\p{L}[\\p{L}\\p{N}_&&[^²³]]*)|(?<number>\\d+(?:[./]\\d+)?)");
     private static final Pattern DEFINES = Pattern.compile("\\s*(\\p{L}[\\p{L}\\p{N}_]*)\\s*[:=(].*");
 
     /** A line's nodes, and what its field was last given or last said. */
@@ -82,6 +82,12 @@ final class Ui {
     private final Button undo;
     private final Button redo;
     private final Node picture;
+    private final Node player;
+    private final Button play;
+    private final Slider time;
+    private final Node timeSaid;
+    private String said = "";
+    private boolean playable;
     private Sender<Focused> focused;
     private Sender<Stepped> stepped;
     /** The line the drafter last said the person is on. */
@@ -112,13 +118,26 @@ final class Ui {
                 .alignItems(AlignItems.STRETCH).scroll(false, true).children(all, under);
         Node left = gui.column().width(Length.rem(37.5f)).height(Length.FILL).padding(Length.rem(.6f)).gap(Length.rem(.5f))
                 .alignItems(AlignItems.STRETCH).background(Role.CHROME).scroll(false, false)
-                .children(header, list, note("Type \\cap ∩   \\cup ∪   \\cut ∖   <= ≤   ^2 ²").padding(Length.rem(.4f)));
+                .children(header, list, note("Type \\cap ∩   \\cup ∪   \\cut ∖   <= ≤   ^2 ²   \\grad ∇").padding(Length.rem(.4f)));
 
         undo = button(Intent.Command.UNDO.landmark(), "Undo", Button.Kind.SECONDARY);
         redo = button(Intent.Command.REDO.landmark(), "Redo", Button.Kind.SECONDARY);
         Button fit = button(Intent.Command.FIT.landmark(), "Fit", Button.Kind.SECONDARY);
         picture = gui.column().width(Length.grow(1)).height(Length.FILL).padding(Length.rem(1)).alignItems(AlignItems.START)
-                .scroll(false, false).children(gui.row().gap(Length.rem(.5f)).children(undo.node(), redo.node(), fit.node()));
+                .scroll(false, false).children(gui.row().gap(Length.rem(.5f)).children(undo.node(), redo.node(), fit.node()),
+                        gui.box().height(Length.grow(1)).width(Length.rem(1)).hitInert(true));
+        play = button(Intent.Command.PLAY.landmark(), "Play", Button.Kind.SECONDARY);
+        play.node().width(Length.rem(4.5f));
+        time = new Slider(gui, 0).name(Landmarks.TIME).undoable(false);
+        time.node().width(Length.grow(1));
+        gui.landmark(Landmarks.TIME, time.node());
+        timeSaid = gui.text("").textSize(SMALL).textColor(Role.INK).width(Length.rem(6)).wordWrap(false);
+        gui.landmark(Landmarks.TIME_SAID, timeSaid);
+        player = gui.row().width(Length.FILL).gap(Length.rem(.6f)).alignItems(AlignItems.CENTER).scroll(false, false)
+                .children(play.node(), button(Intent.Command.START.landmark(), "Back to start", Button.Kind.SECONDARY).node(), time.node(), timeSaid);
+        gui.landmark(Landmarks.PLAYER, player);
+        player.visible(false);
+        picture.append(player);
         gui.landmark(Landmarks.PICTURE, picture);
 
         Node right = gui.column().width(Length.rem(16)).height(Length.FILL).padding(Length.rem(1)).gap(Length.rem(.6f))
@@ -137,6 +156,30 @@ final class Ui {
 
     Node picture() {
         return picture;
+    }
+
+    boolean playable() {
+        return playable;
+    }
+
+    /** What is said beside the time's slider. */
+    String timeSaid() {
+        return said;
+    }
+
+    /** @param part how much of its time is past, or below 0 to leave the slider where it is */
+    void plays(boolean any, boolean on, float part, double at, double of) {
+        playable = any;
+        player.visible(any);
+        if (!any) {
+            return;
+        }
+        play.label(on ? "Pause" : "Play");
+        if (part >= 0) {
+            time.show(part);
+        }
+        said = (int) at + " s of " + (int) of + " s";
+        timeSaid.text(said);
     }
 
     TextField field(int line) {
@@ -257,7 +300,7 @@ final class Ui {
         for (Line l : b.lines()) {
             Matcher m = DEFINES.matcher(l.text());
             Reading.Kind kind = b.reading().kinds().get(l.id());
-            if (m.matches() && (kind == Reading.Kind.SHAPE || kind == Reading.Kind.FUNCTION)) {
+            if (m.matches() && (kind == Reading.Kind.SHAPE || kind == Reading.Kind.FUNCTION || kind == Reading.Kind.FIELD)) {
                 (kind == Reading.Kind.SHAPE ? shapes : functions).add(m.group(1));
             }
         }
@@ -272,7 +315,8 @@ final class Ui {
         makes.forEach((m, button) -> button.enabled(b.reading().drawn().stream().filter(d -> !d.startsWith("#")).count() >= m.takes));
         undo.enabled(b.undo().past() > 0);
         redo.enabled(b.undo().next() > 0);
-        List<String> drawn = b.reading().drawn().stream().map(d -> d.startsWith("#") ? "a shape with no name" : d).toList();
+        List<String> drawn = new ArrayList<>(b.reading().drawn().stream().map(d -> d.startsWith("#") ? "a shape with no name" : d).toList());
+        b.reading().motion().ifPresent(m -> drawn.add(m.name()));
         status.text(Landmarks.STATUS_DRAWN, b.blank() ? "Nothing to draw yet" : drawn.isEmpty() ? b.reading().program().isPresent() ? "Drawn: what could last be read" : "Nothing drawn" : "Drawn: " + String.join(", ", drawn));
         status.text(Landmarks.STATUS_MESSAGE, b.message());
         // Only when the drafter moved the person somewhere, or took a line away under the pointer, never because a click has
@@ -332,11 +376,15 @@ final class Ui {
         List<Span> out = new ArrayList<>();
         Matcher m = WORD.matcher(text);
         while (m.find()) {
+            if (m.group("particle") != null) {
+                out.add(Span.foreground(m.start(), m.end(), Look.PARTICLE));
+                continue;
+            }
             String name = m.group("name");
             if (name == null) {
                 continue;
             }
-            Role role = shapes.contains(name) ? Look.SHAPE : functions.contains(name) ? Look.FUNCTION
+            Role role = kind == Reading.Kind.PARTICLE && Set.of("at", "t").contains(name) ? Role.DIM : shapes.contains(name) ? Look.SHAPE : functions.contains(name) ? Look.FUNCTION
                     : Set.of("x", "y", "z").contains(name) ? Role.DIM
                     : Set.of("sin", "cos", "exp", "abs", "sqrt", "move", "turn", "scale", "blend", "volume").contains(name) ? Role.INK
                     : Look.NUMBER;

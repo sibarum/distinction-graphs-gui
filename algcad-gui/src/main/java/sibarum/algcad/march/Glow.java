@@ -31,6 +31,8 @@ public final class Glow {
     /** What is pushed before the program's own numbers: aspect, yaw, pitch, how far, the middle's three, and the radius. */
     static final int EYE = 8;
     static final int PUSHED = EYE + Program.SLOTS;
+    /** Which of the view's numbers is the first of where the particle is: it has the last three slots, when there is one. */
+    public static final int POINT = PUSHED - 1 - 3;
 
     private static final int STEPS = 240;
     private static final float FOCAL = 1.9f;
@@ -45,9 +47,9 @@ public final class Glow {
         return new PushConstants(members);
     }
 
-    /** The fragment stage for {@code shape}; the vertex stage is {@link Fullscreen}'s. */
-    static byte[] fragment(Program.Shape shape) {
-        Function field = field(shape);
+    /** The fragment stage; the vertex stage is {@link Fullscreen}'s. */
+    static byte[] fragment(Shade of) {
+        Function field = field(of.shape());
         InterfaceVar uv = InterfaceVar.input("vUv", Fullscreen.UV_LOCATION, Ir.V2);
         InterfaceVar color = InterfaceVar.output("fragColor", 0, Ir.V4);
         List<Statement> s = new ArrayList<>();
@@ -74,6 +76,9 @@ public final class Glow {
         LocalVar light = new LocalVar("light", Ir.V3);
         s.add(new Statement.DeclareVar(light, Ir.v3(0, 0, 0)));
         floor(s, light, eye, ray, radius);
+        if (of.point()) {
+            point(s, light, eye, ray, radius, middle);
+        }
 
         // Only the part of the ray that is in the ball round the shape.
         Expr reach = let(s, "reach", Ir.mul(radius, Ir.f(1.3)));
@@ -122,6 +127,18 @@ public final class Glow {
         Expr blue = Ir.v3(.0, .30, 1);
         return Ir.mix(Ir.mix(blue, Ir.v3(.02, .95, .45), Ir.v3(top, top, top)), Ir.v3(.62, .0, .95),
                 Ir.v3(bottom, bottom, bottom));
+    }
+
+    /** The particle: light by how near the ray passes to it, which needs no marching, and nothing hides it. */
+    private static void point(List<Statement> s, LocalVar light, Expr eye, Expr ray, Expr radius, Expr middle) {
+        Expr at = Ir.v3(PUSH.read(POINT + 1), PUSH.read(POINT + 2), PUSH.read(POINT + 3));
+        Expr to = let(s, "toPoint", Ir.sub(Ir.sub(at, middle), eye));
+        Expr ahead = let(s, "ahead", Ir.max(Ir.dot(to, ray), Ir.f(0)));
+        Expr past = let(s, "past", Ir.div(Ir.length(Ir.sub(to, Ir.scale(ray, ahead))), radius));
+        Expr core = Ir.div(past, Ir.f(.026));
+        Expr shine = let(s, "pointShine", Ir.add(Ir.mul(Expr.MathCall.exp(Ir.neg(Ir.mul(core, core))), Ir.f(4)),
+                Ir.mul(Expr.MathCall.exp(Ir.neg(Ir.div(past, Ir.f(.05)))), Ir.f(.55))));
+        s.add(new Statement.Assign(light, Ir.add(read(light), Ir.scale(Ir.v3(1, .78, .42), shine))));
     }
 
     /** A grid under the shape, going dark with distance. */

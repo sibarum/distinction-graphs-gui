@@ -49,6 +49,9 @@ changing anything, and its *Asking, and showing* section before adding an intera
 - **`lang/`** is pure: a `Reading` is a function of the lines. What a line about numbers means is `cott-ledger`'s to say.
 - **A number is a slot, never part of a shader.** Two drawings that differ only in their numbers have equal `Program.Shape`s, and
   dragging one makes no shader. Whatever is added to `Nodes` keeps that (`ReaderTest.aTurnedNumberIsTheSameShape`).
+- **What moves is worked out before it is played.** A `Track` is a particle's whole path, from a job (`Follows`), and the view's `@Draw` only asks it
+  where it is at a time. So nothing is stepped in a frame, and to pause or go back is to ask for another time. When there is a particle, the
+  last three of the shader's 24 numbers are its place (`Glow.POINT`), and `Reader` leaves them free.
 - **A new `Program.Op`** goes in five places: `Program.at`, `Program.over`, `Nodes.slope`, `Nodes.neverBelowZero` and `Glow.field`. The first
   three are checked in `ReaderTest`; the last only by looking.
 - **`Ui.java`** decides nothing, and a row of it is kept and changed, never built again.

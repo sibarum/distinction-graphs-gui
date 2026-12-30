@@ -20,6 +20,16 @@ final class Nodes {
     private final Map<Object, Integer> slots = new LinkedHashMap<>();
     private final List<Double> values = new ArrayList<>();
     private final Map<Integer, int[]> slopes = new HashMap<>();
+    /** How many numbers can be turned. */
+    private final int most;
+
+    Nodes(int most) {
+        this.most = most;
+    }
+
+    Nodes() {
+        this(Program.SLOTS);
+    }
 
     private int make(Op op, int a, int b, double value) {
         return known.computeIfAbsent(new Node(op, a, b, value), n -> {
@@ -36,7 +46,7 @@ final class Nodes {
     int number(Object key, double value) {
         Integer slot = slots.get(key);
         if (slot == null) {
-            if (values.size() == Program.SLOTS) {
+            if (values.size() == most) {
                 return constant(value);
             }
             slot = values.size();
@@ -121,7 +131,7 @@ final class Nodes {
     }
 
     /** How fast {@code n} changes along x, y and z. */
-    private int[] slope(int n) {
+    int[] slope(int n) {
         int[] done = slopes.get(n);
         if (done != null) {
             return done;

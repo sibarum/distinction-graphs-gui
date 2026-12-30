@@ -1,0 +1,42 @@
+# A field, its wall and a particle, typed in and played. From the project's folder, in a home of its own:
+# (make algcad-gui/target/shots first)
+#   ottermate --script checks/play.txt --launch mvn.cmd compile exec:exec -Dautomation=0 -Dapp.jvmArgs=-Dalgcad.home=target/check-home
+await status.drawn Drawn
+settle
+click sheet.new
+# The signs are typed as they are, and each line waited for and clicked: at a script's speed letters arrive before a new line does (docs/TODO.md).
+await line.9
+settle
+click line.9
+settle
+type f = (√(x² + y²) - 1)² + z²
+key ENTER
+await line.10
+settle
+click line.10
+settle
+type a: f ≤ 1/16
+await status.drawn Drawn: a
+key ENTER
+await line.11
+settle
+click line.11
+settle
+type q.x = (7/5, 0, 1/6), q.x' = (0, 3/5, 1/8), at t = 0
+await status.drawn Drawn: a, q
+key ENTER
+await line.12
+settle
+click line.12
+settle
+type q.x'' = -∇f(q.x) + …
+settle
+await time.said 0 s of 60 s
+shot target/shots/play-1.png
+click do.play
+await time.said 3 s of 60 s
+shot target/shots/play-2.png
+key CTRL+SPACE
+click do.start
+await time.said 0 s of 60 s
+await do.play Play

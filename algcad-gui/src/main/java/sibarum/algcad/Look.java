@@ -36,6 +36,10 @@ final class Look {
     /** The name of a function. */
     static final Role FUNCTION = p -> BLUE;
 
+    private static final Color GOLD = Oklab.polar(0.8600, 0.1300, 85).toColor();
+    /** What a particle has. It is drawn in this colour too. */
+    static final Role PARTICLE = p -> GOLD;
+
     private Look() {
     }
 }

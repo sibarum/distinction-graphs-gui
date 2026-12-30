@@ -60,7 +60,20 @@ final class Lexer {
                         && RAISED.indexOf(line.charAt(i)) < 0) {
                     i++;
                 }
-                out.add(new Token(Kind.NAME, line.substring(start, i), start, i, 0, tight));
+                // What a particle has is one name: q.x, and its rates q.x' and q.x''.
+                String rates = "";
+                int whole = i;
+                if (i + 1 < line.length() && line.charAt(i) == '.' && Character.isLetter(line.charAt(i + 1))) {
+                    i++;
+                    while (i < line.length() && Character.isLetterOrDigit(line.charAt(i)) && RAISED.indexOf(line.charAt(i)) < 0) {
+                        i++;
+                    }
+                    whole = i;
+                    while (i < line.length() && "'′″".indexOf(line.charAt(i)) >= 0) {
+                        rates += line.charAt(i++) == '″' ? "''" : "'";
+                    }
+                }
+                out.add(new Token(Kind.NAME, line.substring(start, whole) + rates, start, i, 0, tight));
             } else {
                 String two = i + 1 < line.length() ? line.substring(i, i + 2) : "";
                 String sign = switch (two) {
@@ -75,7 +88,7 @@ final class Lexer {
                     };
                 };
                 i += two.equals(sign) ? 2 : 1;
-                if ("<= >= < > + - * / ^ ( ) , : = ∪ ∩ ∖ √".indexOf(sign) < 0) {
+                if ("<= >= < > + - * / ^ ( ) , : = ∪ ∩ ∖ √ … ∇ ∈".indexOf(sign) < 0) {
                     throw new Unreadable("“" + sign + "” means nothing here");
                 }
                 out.add(new Token(Kind.SIGN, sign, start, i, 0, tight));

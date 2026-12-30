@@ -86,8 +86,9 @@ public final class DraftMessages {
      * @param made    which reading it is of
      * @param program what is drawn
      * @param volumes the shapes whose volume is asked, by the line that asks
+     * @param point   whether a particle is drawn with it, which its answer says to who draws: that may be heard before the reading is
      */
-    public record Measure(long made, Optional<Program> program, Map<Integer, Program> volumes) {
+    public record Measure(long made, Optional<Program> program, Map<Integer, Program> volumes, boolean point) {
         public Measure {
             volumes = Map.copyOf(volumes);
         }

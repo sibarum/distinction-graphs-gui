@@ -178,6 +178,9 @@ groups the button with other Java programs, and pinning it pins Java. The native
 | `s = a ∖ b` | a shape made of others: `∪` join, `∩` overlap, `∖` cut. `∩` goes first |
 | `blend(a, b, 1/4)`, `move(a, 1/2, 0, 0)`, `turn(a, x, 1/8)`, `scale(a, 3/4)` | a soft join; and a shape moved, turned (in whole turns), sized |
 | `g(x, y): sin x cos y` | a function. There are `sin cos exp abs sqrt` and `√`. Where a root has no value, an inequality with it is not so |
+| `f = x² + y²` | a field: a number at every point. `a: f ≤ 1` is its wall. One no shape uses is not seen, and can still be felt |
+| `q.x = (1, 0, 0), q.x' = (0, 1, 0), at t = 0` | a particle: where it starts, and how fast it goes then |
+| `q.x'' = -∇f(q.x) + …` | what changes that: here the slope of `f` where it is. `-1/10 q.x' + …` is drag. A page has one particle so far |
 | `r + 3/5 = 1` | about numbers. `cott-ledger` reads these, and says beneath what follows: `r = 2/5` |
 | `volume(s)`, `r^2` | a question |
 | `# a note` | nothing. The first one is the drawing's name |
@@ -187,7 +190,11 @@ groups the button with other Java programs, and pinning it pins Java. The native
 - **Drag a number**: the line you are on has a slider for each number in it.
 - **Turn the picture** by dragging it, and use the wheel to go nearer. **Fit** goes back.
 - **Combine** takes the last two shapes drawn, and **Transform** the one on your line, or else the last. Each writes a line.
-- **Signs**: type `\cap` ∩, `\cup` ∪, `\cut` ∖, `\sqrt` √, `<=` ≤, `>=` ≥, `^2` ², `^3` ³.
+- **`…`** in a field or a particle's rule is what the other lines about it come to, so each `+ …` line adds its part. A line without it gives
+  all of it, and then there can be no other.
+- **Play** is there when a page has a particle. Its whole path, a minute of it, is worked out first, so the time can be dragged anywhere; and a
+  number turned while it plays gives another path from the same moment.
+- **Signs**: type `\grad` ∇, `...` …, `\in` ∈, `\R` ℝ, `\cap` ∩, `\cup` ∪, `\cut` ∖, `\sqrt` √, `<=` ≤, `>=` ≥, `^2` ², `^3` ³.
 
 - **Add a line** puts one under the last, and the **bin** at the end of a line takes that line away.
 - **New** begins another drawing. While that one is empty, **Bring back** returns to the one before, as Undo does.
@@ -202,6 +209,7 @@ be brought back in a later run too. There is only the one: the next **New** writ
 | Ctrl+D | remove the line |
 | Ctrl+Z / Ctrl+Y | undo / redo: typing on one line, or one drag, is one step |
 | Ctrl+F | fit |
+| Ctrl+Space | play / pause |
 | Ctrl+= / Ctrl+- / Ctrl+0 | zoom the window |
 
 Limits: a shape is looked for within 6 of the middle. A power is a whole number up to 12. The volume is measured, to two digits.
@@ -222,10 +230,11 @@ the person does is a **flow**. Read these in this order.
 | `lang/Nodes.java`, `lang/Program.java` | **a shape as a distance**, worked out in steps. An inequality is divided by its own slope. A number typed is a slot in a table, so turning it leaves the `Shape` equal, and an equal `Shape` needs no new shader. |
 | `lang/Extent.java` | where a shape is, by what its distance can be over whole boxes (`Program.over`), so that a small sharp one is not missed; and its volume, by asking many points. |
 | `lang/Turnable.java`, `lang/Signs.java` | a number that can be turned; what is typed for a sign. |
+| `lang/Motion.java`, `lang/Track.java`, `lang/Open.java` | a particle's start and what pulls it; where it is at every moment, worked out ahead; and the `…` in a line. |
 | `Drafter.java` | **the controller**: the lines, which one the person is on, and the past, as declared steps on one immutable state. |
-| `Board.java`, `DraftMessages.java` | what the view shows; what is asked of the drafter and the jobs. |
+| `Board.java`, `DraftMessages.java`, `MotionMessages.java` | what the view shows; what is asked of the drafter and the jobs. |
 | `Making.java` | what each button writes. |
-| `Study.java`, `Measures.java`, `Recalls.java`, `Keeps.java` | the jobs: reading the lines, measuring what they say, and reading and writing the file. |
+| `Study.java`, `Measures.java`, `Follows.java`, `Recalls.java`, `Keeps.java` | the jobs: reading the lines, measuring what they say, following what moves, and reading and writing the file. |
 | `Core.java` | the list of this module's component and jobs. A new one goes on it, or nothing builds it. |
 
 **`algcad-gui`, the view and the framework integration.**
@@ -235,7 +244,7 @@ the person does is a **flow**. Read these in this order.
 | `DrawingFlows.java` | **the interactions**, one flow each. Start here. |
 | `march/Glow.java` | **the shader**: a ray goes all the way through and gathers light near each wall. Only the distance changes. |
 | `march/GlowTechnique.java`, `march/Shades.java` | that shader on the graphics card; and the job that makes it. |
-| `Ui.java`, `View.java` | the window, and the `@View` the flows' steps call. The view alone knows where the eye is. |
+| `Ui.java`, `View.java` | the window, and the `@View` the flows' steps call. The view alone knows where the eye is, and what time it is on the page (`Play.java`). |
 | `Recipes.java` | what this module builds. `AlgCadAppWiring` is generated from it. |
 | `Intent.java`, `LineMessages.java` | what a chord asks; what is done to the list of lines. |
 | `Look.java`, `Landmarks.java` | colours; the names a script may depend on. |

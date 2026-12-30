@@ -10,6 +10,7 @@ import dev.vexelray.runtime.api.Retrigger;
 import sibarum.algcad.Intent.Command;
 import sibarum.algcad.LineMessages.Focused;
 import sibarum.algcad.LineMessages.Stepped;
+import sibarum.algcad.PlayMessages.PlayTick;
 import sibarum.algcad.core.Board;
 import sibarum.algcad.core.DraftMessages.Add;
 import sibarum.algcad.core.DraftMessages.After;
@@ -48,6 +49,7 @@ final class DrawingFlows {
     static final String SHEETS = MAIN + Landmarks.SHEET + "*";
     static final String REMOVES = MAIN + Landmarks.REMOVE + "*";
     static final String DOES = MAIN + Landmarks.DO + "*";
+    static final String TIME = MAIN + Landmarks.TIME;
 
     private DrawingFlows() {
     }
@@ -172,14 +174,43 @@ final class DrawingFlows {
         return Flow.on(Intent.class).then(Intent.class, Flow.tell(View.class, DrawingFlows::look)).retrigger(Retrigger.MANY);
     }
 
+    /** <b>The time is dragged.</b> */
+    static Flow seeking() {
+        return Flow.on(Slider.Changed.class, TIME).then(Slider.Changed.class, Flow.tell(View.class, DrawingFlows::seek))
+                .retrigger(Retrigger.RESTART);
+    }
+
+    /** <b>And let go of.</b> */
+    static Flow sought() {
+        return Flow.on(Slider.Committed.class, TIME).then(Slider.Committed.class, Flow.tell(View.class, DrawingFlows::timed))
+                .retrigger(Retrigger.MANY);
+    }
+
+    /** <b>While it plays</b>, the time is said again. */
+    static Flow playing() {
+        return Flow.on(PlayTick.class).then(PlayTick.class, Flow.tell(View.class, DrawingFlows::tick)).retrigger(Retrigger.MANY);
+    }
+
     // ------------------------------------------------------------------ the steps
+
+    static void seek(View view, Slider.Changed c) {
+        view.seek(c.value());
+    }
+
+    static void timed(View view, Slider.Committed c) {
+        view.sought();
+    }
+
+    static void tick(View view, PlayTick t) {
+        view.tick();
+    }
 
     static void show(View view, Board b) {
         view.show(b);
     }
 
     static Shade needs(View view, Measured m) {
-        return view.needs(m.of().program().orElse(null));
+        return view.needs(m.of().program().orElse(null), m.of().point());
     }
 
     static void put(View view, Shaded s) {
