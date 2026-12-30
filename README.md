@@ -151,16 +151,18 @@ entry naming a library belongs in that library's jar; write it up in `docs/frame
 `algcad-gui/src/main/rc/algcad.ico` is the application's mark, and it is one file read three ways: the window and its
 taskbar button wear it (`@VexelApp(icon = AlgCad.ICON)`; the pom puts it on the class path), and so does the
 title bar the framework draws; the `.exe` links it (`src/main/rc/algcad.rc`), and so Explorer, a shortcut and a
-pinned button show it too. It starts as the framework's "new app" mark, whose source is `algcad.svg` beside it.
+pinned button show it too. It is a glowing ball in bands, open at the top, and its
+source is `algcad.svg` beside it.
 
 A second window — a viewer, a settings window — wears the window mark, on the taskbar and in its title bar, with
 nothing to write: declare it in a recipe with `windows.named(...)`, and the framework builds its tree and claims it
-wearing `shell.windowMark()`. That mark is this same one unless
-a `algcad-window.ico` sits beside it, which is then found by name and registered for the native image with
-the mark. The VexelRay suite's applications ship one: a band of the application's colour over its glyph, so a
-second window reads as its own and is still told apart from the main one.
+wearing `shell.windowMark()`. That is `algcad-window.ico`, found by its name beside the mark: a band of the
+application's colour over its glyph, so a second window reads as its own and is still told apart from the main one.
+While nothing of the application is on screen (a hidden window, or a background run's icon in the notification area)
+it wears `algcad-background.ico`, the mark dimmed in a dashed rim. Both have their drawings beside them, and the pom
+puts both on the class path. When the mark changes, change them too.
 
-To make it yours, draw a 64x64 SVG and render it at every size Windows asks for, 16 to 256 px, into that `.ico` —
+To change it, edit the 64x64 SVG and render it at every size Windows asks for, 16 to 256 px, into that `.ico` —
 `vex-suite-common`'s `tools/Ico.java` does exactly this, from each size's own rasterisation rather than shrinking the
 largest. Replace the file, and the window and the executable change together. An `.ico` or `.png` that is missing is
 a compile error; one that does not decode costs the window its mark, logged, and nothing else.

@@ -6,7 +6,8 @@
 - **A shape is looked for within 6 of the middle.** One further out is not found, and one that goes past it says so.
   `Program.over` would find one further out. What an endless shape is then cut off at has to be decided first.
 - **The first new shape can hold a frame** while the graphics driver compiles it (FN-16).
-- **The icon** is still Distinction Graphs' own. The folder and the repository still have its name too.
+- **The icon's drawings** are only here, in `algcad-gui/src/main/rc`: not on the suite's canvas or in `vexelray-icons`, and
+  there is no light version. The folder and the repository still have Distinction Graphs' name.
 - **The legend of what moves the view**: proposed, on hold, nothing built. [new-and-legend.md](new-and-legend.md).
 - **Later artboards**, and what was left out of the first: [workspace.md](workspace.md).
 - **The window can open without the keyboard** and hardly show it (FN-20). To be reproduced, then fixed in the stack.

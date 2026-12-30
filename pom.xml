@@ -14,6 +14,13 @@
         Write equations, get shapes: a CAD whose drawings are lines of algebra.
     </description>
 
+    <!-- Where problems are reported: the build stamps it into the jar, and the bug report offered after a crash names it.
+         (About's Issues button is the framework's own page, not this one.) -->
+    <issueManagement>
+        <system>GitHub</system>
+        <url>https://github.com/sibarum/distinction-graphs-gui/issues</url>
+    </issueManagement>
+
     <!--
       Two modules, split where the dependency edge falls:
 

@@ -4,9 +4,8 @@
 // wherever it shows the program itself -- Explorer, the taskbar's pinned button, a shortcut, the Apps entry.
 //
 // The running window wears the same file: the pom also puts algcad.ico on the class path, and @VexelApp's
-// icon names it, so the window, its taskbar button and the .exe cannot drift apart. It starts as the framework's
-// "new app" mark, and algcad.svg is its source. To make it yours, draw an SVG and render it at every size
-// Windows asks for (16 to 256 px) into this one .ico; vex-suite-common's tools/Ico.java does exactly that.
+// icon names it, so the window, its taskbar button and the .exe cannot drift apart. algcad.svg is
+// its source, rendered at every size Windows asks for (16 to 256 px) by vex-suite-common's tools/Ico.java.
 1 ICON "algcad.ico"
 
 // The manifest: PerMonitorV2 DPI awareness and the OS compatibility java.exe declares, so this executable is

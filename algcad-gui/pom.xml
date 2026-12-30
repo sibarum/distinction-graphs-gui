@@ -102,6 +102,8 @@
                 <directory>src/main/rc</directory>
                 <includes>
                     <include>algcad.ico</include>
+                    <include>algcad-window.ico</include>
+                    <include>algcad-background.ico</include>
                 </includes>
             </resource>
         </resources>
