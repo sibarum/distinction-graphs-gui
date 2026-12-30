@@ -264,5 +264,8 @@ To reproduce: press *Fit* 30 times, then open *Key bindings…*. With 10 it open
 
 Fixed upstream on 2026-12-29, in both: the mailbox is filtered to its own window's presses, `Set.of(g.name())`, which `Button.PRESSED` is keyed
 by. Naming Cancel's address would not do: the editor already answers to it, and a second mailbox on one address is refused.
-`KeyBindingsTest` holds the first. Still open: a mailbox with no filter, on a window that is not open, could be refused or warned of where it is
-made.
+`KeyBindingsTest` holds the first.
+
+Then for every message, on 2026-12-30 (vexelray-gui `d70e9d33`): a plain mailbox on a widget's topic is its own window's, and a closed window hears
+no events, so nothing waits for one that may never open. What is sent to its own widgets still arrives. An answer that has to be heard whether or
+not a window is still open is the main window's to hear.
